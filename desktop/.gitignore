@@ -1,0 +1,4 @@
+node_modules/
+dist/
+selftest.png
+selftest.log

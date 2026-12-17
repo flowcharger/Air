@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http: file:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'none'">
+<title>Air</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<div id="app">
+  <div id="strip">
+    <div id="tabs"></div>
+    <button id="plus" class="ib" title="New tab (Ctrl+T)" data-i="plus"></button>
+    <div id="grow"></div>
+    <button id="eye" class="ib" title="Go InPrivate (Ctrl+Shift+N)" data-i="eye"></button>
+    <div id="ctl"></div>
+  </div>
+  <div id="toolbar">
+    <button id="home" class="ib" title="Home" data-i="home"></button>
+    <button id="back" class="ib" title="Back (Alt+Left)" data-i="back"></button>
+    <button id="fwd" class="ib" title="Forward (Alt+Right)" data-i="forward"></button>
+    <button id="reload" class="ib" title="Reload (Ctrl+R)" data-i="reload"></button>
+    <div id="omni">
+      <button id="site" class="ib" title="Site settings and permissions" data-i="gear"></button><span id="blockcount"></span>
+      <input id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Search or URL">
+      <button id="zoombtn" class="ib" title="Zoom" data-i="zoom" hidden></button>
+      <button id="star" class="ib" title="Bookmark page (Ctrl+D)" data-i="bookmark"></button>
+    </div>
+    <button id="counter" title="Tabs">1</button>
+    <button id="menu" class="ib" title="Menu" data-i="tune"></button>
+  </div>
+  <div id="bmbar"><div id="groupboxes"></div><div id="bms"></div></div>
+  <div id="progress"><i></i></div>
+  <div id="permbar" hidden></div>
+  <div id="pages">
+    <div id="home-view" hidden></div>
+    <div id="find" hidden>
+      <input id="findinput" placeholder="Find in page" spellcheck="false">
+      <span id="findcount"></span>
+      <button id="findprev" class="ib" data-i="back" style="transform:rotate(90deg)"></button>
+      <button id="findnext" class="ib" data-i="back" style="transform:rotate(-90deg)"></button>
+      <button id="findclose" class="ib" data-i="close"></button>
+    </div>
+  </div>
+</div>
+<div id="overview" hidden></div>
+<div id="sheet" hidden></div>
+<div id="suggest" hidden></div>
+<div id="pop" hidden></div>
+<div id="lang" hidden></div>
+<div id="toast" hidden></div>
+<script src="icons.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

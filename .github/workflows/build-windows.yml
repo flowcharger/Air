@@ -1,0 +1,60 @@
+name: Build and Release Windows
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build installer and portable exe
+        run: npm run dist
+
+      - name: List output
+        run: Get-ChildItem dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Air-Windows
+          path: |
+            desktop/dist/Air-Setup.exe
+            desktop/dist/Air-portable.exe
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: air-windows-${{ github.run_number }}
+          name: Air for Windows ${{ github.run_number }}
+          make_latest: "false"
+          files: |
+            desktop/dist/Air-Setup.exe
+            desktop/dist/Air-portable.exe
