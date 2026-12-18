@@ -1,11 +1,9 @@
-name: Build and Release Windows
+name: Build Windows app
 
 on:
   push:
-    branches:
-      - main
     paths:
-      - "desktop/**"
+      - "windows/**"
       - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
@@ -13,48 +11,37 @@ permissions:
   contents: write
 
 jobs:
-  windows:
+  build:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: desktop
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: "false"
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: desktop/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build installer and portable exe
-        run: npm run dist
-
-      - name: List output
-        run: Get-ChildItem dist
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: Air-Windows
-          path: |
-            desktop/dist/Air-Setup.exe
-            desktop/dist/Air-portable.exe
-
-      - name: Publish release
+          dotnet-version: "8.0.x"
+      - name: Publish
+        shell: pwsh
+        working-directory: windows
+        run: |
+          dotnet publish Air/Air.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -o publish
+          Get-ChildItem publish
+      - name: Portable and installer
+        shell: pwsh
+        working-directory: windows
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item publish/Air.exe dist/Air-portable.exe
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" Air.iss
+          Move-Item out/Air-Setup.exe dist/Air-Setup.exe
+          Get-ChildItem dist
+      - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: air-windows-${{ github.run_number }}
           name: Air for Windows ${{ github.run_number }}
           make_latest: "false"
           files: |
-            desktop/dist/Air-Setup.exe
-            desktop/dist/Air-portable.exe
+            windows/dist/Air-Setup.exe
+            windows/dist/Air-portable.exe
