@@ -26,6 +26,13 @@ namespace Air
             try { return (Color)ColorConverter.ConvertFromString(g.Color); } catch { return Color.FromRgb(0x5b, 0x8d, 0xef); }
         }
 
+        public static FrameworkElement LogoImg(double size)
+        {
+            var im = new Image { Width = size, Height = size, Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/logo.png", UriKind.Absolute)) };
+            RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality);
+            return im;
+        }
+
         Group GroupOf(Tab t) { return Store.D.Groups.FirstOrDefault(g => g.Id == t.GroupId); }
 
         // ---------- tab strip ----------
@@ -76,9 +83,8 @@ namespace Air
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             FrameworkElement fav;
             if (t.Loading) { fav = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(C.Col("LINK")), Opacity = 0.7 }; }
-            else if (t.Fav != null) fav = new Image { Source = t.Fav, Width = 16, Height = 16 };
-            else if (t.Home) fav = Ui.Icon("logo", 18);
-            else fav = Ui.Icon(t.Priv ? "eye_off" : "logo", 18);
+            else if (t.Fav != null && !t.Home) fav = new Image { Source = t.Fav, Width = 16, Height = 16 };
+            else fav = LogoImg(18);
             fav.Margin = new Thickness(0, 0, 9, 0); fav.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(fav);
             var title = Ui.Txt(t.Label, 13, on ? "INK" : "MUTED", on);

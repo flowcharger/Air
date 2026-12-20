@@ -126,7 +126,7 @@ namespace Air
             var head = new Grid { Margin = new Thickness(12, 0, 4, 0) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var fav = t.Fav != null ? (FrameworkElement)new Image { Source = t.Fav, Width = 16, Height = 16 } : Ui.Icon("logo", 18);
+            var fav = t.Fav != null && !t.Home ? (FrameworkElement)new Image { Source = t.Fav, Width = 16, Height = 16 } : LogoImg(18);
             fav.Margin = new Thickness(0, 0, 8, 0); fav.VerticalAlignment = VerticalAlignment.Center; head.Children.Add(fav);
             var tt = Ui.Txt(t.Label, 13.5, "INK", true); tt.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(tt, 1); head.Children.Add(tt);
             g.Children.Add(head);

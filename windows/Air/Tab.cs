@@ -34,6 +34,7 @@ namespace Air
         {
             get
             {
+                if (Home) return "New tab";
                 if (!string.IsNullOrEmpty(Title)) return Title;
                 var h = Ui.HostOf(Url);
                 if (h.Length > 0) return h;
