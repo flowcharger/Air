@@ -8,64 +8,87 @@ using System.Windows.Media;
 
 namespace Air
 {
+    // The tab overview, ported from Air for Android's buildOverviewShell / buildOverview / makeCard.
     public partial class MainWindow
     {
         Grid overviewLayer;
         StackPanel overviewBody;
-        Btn ovModeNormal, ovModePriv;
-        TextBlock ovTitle;
+        Border ovIndicator;
+        Grid ovTrack;
 
         void BuildOverview()
         {
             overviewLayer = new Grid { Visibility = Visibility.Collapsed };
             overviewLayer.SetResourceReference(Panel.BackgroundProperty, "BG");
             Grid.SetRow(overviewLayer, 6);
-            overviewLayer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
+            overviewLayer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             overviewLayer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var head = new Grid { Margin = new Thickness(20, 0, 20, 0) };
+            var head = new Grid { Margin = new Thickness(16, 14, 16, 10) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var close = Btn.Icon("close", 44, 44, 22, 22); close.Click += () => HideOverview();
-            head.Children.Add(close);
-            var toggle = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            ovModeNormal = new Btn(null, "SHADE", 18) { Height = 36 }; ovModePriv = new Btn(null, "SHADE", 18) { Height = 36 };
-            ovModeNormal.Click += () => { SetMode(false, true); RenderOverview(); };
-            ovModePriv.Click += () => { SetMode(true, true); RenderOverview(); };
-            toggle.Children.Add(ovModeNormal); toggle.Children.Add(ovModePriv);
-            Grid.SetColumn(toggle, 1); head.Children.Add(toggle);
-            var right = new StackPanel { Orientation = Orientation.Horizontal };
-            var trash = Btn.Icon("trash", 44, 44, 22, 22); trash.ToolTip = "Close all tabs";
-            trash.Click += () => { foreach (var t in Visible.ToList()) CloseTab(t, true); HideOverviewQuiet(); active = null; NewTab(""); };
-            var add = Btn.Icon("plus", 44, 44, 22, 22); add.ToolTip = "New tab";
-            add.Click += () => NewTab("");
-            right.Children.Add(trash); right.Children.Add(add);
-            Grid.SetColumn(right, 2); head.Children.Add(right);
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var add = new Btn("TONAL", "TONAL", 17) { Width = 50, Height = 50 };
+            var ai = Ui.Icon("plus", 24); ai.HorizontalAlignment = HorizontalAlignment.Center; ai.VerticalAlignment = VerticalAlignment.Center;
+            AddTintDark(ai);
+            add.Child = ai; add.ToolTip = "New tab";
+            add.Click += () => { HideOverviewQuiet(); NewTab("", priv); };
+            head.Children.Add(add);
+
+            ovTrack = new Grid { Height = 50, VerticalAlignment = VerticalAlignment.Center };
+            var tr = new Border { CornerRadius = new CornerRadius(24), Padding = new Thickness(4) };
+            tr.SetResourceReference(Border.BackgroundProperty, "SOFT");
+            var inner = new Grid { Width = 116, Height = 42 };
+            ovIndicator = new Border { Width = 58, Height = 42, CornerRadius = new CornerRadius(19), HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() };
+            ovIndicator.SetResourceReference(Border.BackgroundProperty, "SHADE");
+            inner.Children.Add(ovIndicator);
+            var pair = new StackPanel { Orientation = Orientation.Horizontal };
+            var n = Btn.Icon("globe", 58, 42, 22, 19); n.ToolTip = "Tabs"; n.Click += () => { SetMode(false, true); RenderOverview(); };
+            var p = Btn.Icon("eye_off", 58, 42, 22, 19); p.ToolTip = "Private tabs"; p.Click += () => { SetMode(true, true); RenderOverview(); };
+            pair.Children.Add(n); pair.Children.Add(p);
+            inner.Children.Add(pair);
+            tr.Child = inner;
+            ovTrack.Children.Add(tr);
+            Grid.SetColumn(ovTrack, 2); head.Children.Add(ovTrack);
+
+            var trash = Btn.Icon("trash", 46, 46, 22, 23); trash.ToolTip = "Close all tabs";
+            trash.Click += () => { foreach (var t in Visible.ToList()) CloseTab(t, true); HideOverviewQuiet(); active = null; if (priv) SetMode(false, true); NewTab(""); };
+            Grid.SetColumn(trash, 4); head.Children.Add(trash);
+            var close = Btn.Icon("close", 46, 46, 22, 23); close.ToolTip = "Close";
+            close.Click += () => HideOverview();
+            Grid.SetColumn(close, 5); head.Children.Add(close);
             overviewLayer.Children.Add(head);
 
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             Grid.SetRow(sv, 1);
-            overviewBody = new StackPanel { Margin = new Thickness(24, 0, 24, 24) };
+            overviewBody = new StackPanel { Margin = new Thickness(10, 4, 10, 24) };
             sv.Content = overviewBody;
             overviewLayer.Children.Add(sv);
             root.Children.Add(overviewLayer);
         }
 
-        void ModeBtn(Btn b, string text, bool on)
+        void AddTintDark(FrameworkElement icon)
         {
-            b.Child = null;
-            var t = Ui.Txt(text, 13.5, on ? "WHITE" : "INK", true); t.Margin = new Thickness(18, 0, 18, 0);
-            b.Child = t;
-            b.Background = on ? (Brush)Application.Current.Resources["ACCENT"] : Brushes.Transparent;
-            if (on) b.SetResourceReference(Border.BackgroundProperty, "ACCENT");
+            // the plus on the tonal button is drawn in a fixed dark ink, as on Android
+            var vb = icon as Viewbox;
+            if (vb == null) return;
+            var cv = vb.Child as Canvas;
+            if (cv == null) return;
+            foreach (var el in cv.Children.OfType<System.Windows.Shapes.Path>())
+            {
+                el.Stroke = new SolidColorBrush(Color.FromRgb(0x1B, 0x1F, 0x1D));
+            }
         }
 
         void ShowOverview()
         {
             CloseMenus(); CloseFind();
             var t = active;
-            if (t != null && !t.Home) { var tt = t; tt.CaptureThumb().ContinueWith(x => Dispatcher.BeginInvoke(new Action(() => { if (overlayOpen) RenderOverview(); }))); }
+            if (t != null && !t.Home) t.CaptureThumb().ContinueWith(x => Dispatcher.BeginInvoke(new Action(() => { if (overviewLayer.Visibility == Visibility.Visible) RenderOverview(); })));
             overviewLayer.Visibility = Visibility.Visible;
             UpdateViews(); RenderOverview();
         }
@@ -74,83 +97,113 @@ namespace Air
         {
             overviewLayer.Visibility = Visibility.Collapsed;
             UpdateViews();
-            if (active != null && active.Home) RenderHome();
-            else if (active != null && active.Wv != null) active.Wv.Focus();
+            if (active == null) NewTab("");
+            else if (active.Home) RenderHome();
+            else if (active.Wv != null) active.Wv.Focus();
         }
 
         void HideOverviewQuiet() { if (overviewLayer != null) { overviewLayer.Visibility = Visibility.Collapsed; UpdateViews(); } }
 
         void RenderOverview()
         {
-            ModeBtn(ovModeNormal, "Tabs", !priv); ModeBtn(ovModePriv, "InPrivate", priv);
+            var tt = ovIndicator.RenderTransform as TranslateTransform;
+            if (tt != null) tt.BeginAnimation(TranslateTransform.XProperty, new System.Windows.Media.Animation.DoubleAnimation(priv ? 58 : 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             overviewBody.Children.Clear();
             var list = Visible.ToList();
             if (list.Count == 0)
             {
-                var e = Ui.Txt(priv ? "No InPrivate tabs" : "No tabs open", 16, "MUTED"); e.HorizontalAlignment = HorizontalAlignment.Center; e.Margin = new Thickness(0, 80, 0, 0);
+                var e = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 70, 0, 0) };
+                var h = Ui.Txt("No tabs open", 26, "INK", true); h.HorizontalAlignment = HorizontalAlignment.Center; e.Children.Add(h);
+                var sub = Ui.Txt("Open a tab to start browsing", 15, "MUTED"); sub.HorizontalAlignment = HorizontalAlignment.Center; sub.Margin = new Thickness(0, 8, 0, 0); e.Children.Add(sub);
+                var open = new Btn("ACCENT", "ACCENT", 26) { Margin = new Thickness(0, 26, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+                var ot = Ui.Txt("New tab", 16, "WHITE", true); ot.Margin = new Thickness(34, 14, 34, 14); open.Child = ot;
+                open.Click += () => { HideOverviewQuiet(); NewTab(""); };
+                e.Children.Add(open);
                 overviewBody.Children.Add(e);
                 return;
             }
-            var loose = list.Where(t => GroupOf(t) == null).ToList();
-            if (loose.Count > 0) overviewBody.Children.Add(CardGrid(loose));
-            foreach (var g in Store.D.Groups)
+            int cols = ActualWidth >= 900 ? 3 : 2;
+            foreach (var g in Store.D.Groups.ToList())
             {
-                var gt = list.Where(t => t.GroupId == g.Id).ToList();
-                if (gt.Count == 0) continue;
+                var members = list.Where(t => t.GroupId == g.Id).ToList();
+                if (members.Count == 0) continue;
                 var col = GroupColor(g);
-                var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 22, 0, 10) };
-                h.Children.Add(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(col), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-                h.Children.Add(Ui.Txt(g.Name, 15, "INK", true));
-                h.Children.Add(Ui.Txt("  " + gt.Count, 14, "MUTED"));
-                overviewBody.Children.Add(h);
-                overviewBody.Children.Add(CardGrid(gt));
+                var section = new Border { CornerRadius = new CornerRadius(22), Padding = new Thickness(6, 4, 6, 6), Margin = new Thickness(0, 0, 0, 10), Background = new SolidColorBrush(Color.FromArgb(0x26, col.R, col.G, col.B)) };
+                var sp = new StackPanel();
+                var h = new Grid { Margin = new Thickness(12, 8, 8, 4) };
+                h.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                h.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                h.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                h.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = new SolidColorBrush(col), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
+                var nm = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                nm.Children.Add(Ui.Txt(g.Name, 16, "INK", true));
+                nm.Children.Add(Ui.Txt(members.Count == 1 ? "  ·  1 tab" : "  ·  " + members.Count + " tabs", 14, "MUTED"));
+                Grid.SetColumn(nm, 1); h.Children.Add(nm);
+                var edit = Btn.Icon("tune", 38, 38, 20, 19);
+                var gg = g;
+                edit.Click += () => GroupMenu(gg, edit);
+                Grid.SetColumn(edit, 2); h.Children.Add(edit);
+                sp.Children.Add(h);
+                sp.Children.Add(CardGrid(members, cols));
+                section.Child = sp;
+                overviewBody.Children.Add(section);
             }
+            var loose = list.Where(t => GroupOf(t) == null).ToList();
+            if (loose.Count > 0) overviewBody.Children.Add(CardGrid(loose, cols));
         }
 
-        FrameworkElement CardGrid(List<Tab> ts)
+        FrameworkElement CardGrid(List<Tab> ts, int cols)
         {
-            var wp = new WrapPanel();
-            foreach (var t in ts) wp.Children.Add(TabCard(t));
-            return wp;
+            var ug = new System.Windows.Controls.Primitives.UniformGrid { Columns = cols };
+            foreach (var t in ts) ug.Children.Add(TabCard(t));
+            return ug;
         }
 
+        // One tab like Brave's: the site and a close button on top, the page's picture below.
         FrameworkElement TabCard(Tab t)
         {
             bool on = t == active;
-            var b = new Btn("CARD", "SHADE", 18) { Width = 268, Height = 210, Margin = new Thickness(0, 0, 14, 14) };
-            var outer = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), IsHitTestVisible = false };
-            if (on) outer.SetResourceReference(Border.BorderBrushProperty, "LINK"); else outer.SetResourceReference(Border.BorderBrushProperty, "LINE");
-            var g = new Grid { IsHitTestVisible = false };
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
-            g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            var head = new Grid { Margin = new Thickness(12, 0, 4, 0) };
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var fav = t.Fav != null && !t.Home ? (FrameworkElement)new Image { Source = t.Fav, Width = 16, Height = 16 } : LogoImg(18);
-            fav.Margin = new Thickness(0, 0, 8, 0); fav.VerticalAlignment = VerticalAlignment.Center; head.Children.Add(fav);
-            var tt = Ui.Txt(t.Label, 13.5, "INK", true); tt.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(tt, 1); head.Children.Add(tt);
-            g.Children.Add(head);
-            var pic = new Border { Margin = new Thickness(8, 0, 8, 8), CornerRadius = new CornerRadius(12), ClipToBounds = true };
-            pic.SetResourceReference(Border.BackgroundProperty, "BG");
-            Grid.SetRow(pic, 1);
-            if (t.Thumb != null) pic.Child = new Image { Source = t.Thumb, Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
+            var wrap = new Grid { Margin = new Thickness(6) };
+            var card = new Border { CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(3), ClipToBounds = true, Cursor = Cursors.Hand };
+            card.SetResourceReference(Border.BackgroundProperty, "TILE");
+            if (on) card.SetResourceReference(Border.BorderBrushProperty, "LINK"); else card.BorderBrush = Brushes.Transparent;
+            var col = new StackPanel();
+            var top = new Grid { Height = 44, Margin = new Thickness(12, 0, 2, 0) };
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            FrameworkElement fav;
+            if (t.Fav != null && !t.Home && !t.Priv) fav = new Image { Source = t.Fav, Width = 22, Height = 22 };
             else
             {
-                var h = Ui.HostOf(t.Url);
-                var l = Ui.Txt(t.Home ? "New tab" : (h.Length > 0 ? h : "…"), 14, "MUTED"); l.HorizontalAlignment = HorizontalAlignment.Center; l.VerticalAlignment = VerticalAlignment.Center;
-                pic.Child = l;
+                var lt = Ui.Txt((t.Label.Length > 0 ? t.Label.Substring(0, 1) : "?").ToUpperInvariant(), 11); lt.HorizontalAlignment = HorizontalAlignment.Center; lt.VerticalAlignment = VerticalAlignment.Center;
+                var fb = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Child = lt };
+                fb.SetResourceReference(Border.BackgroundProperty, "SHADE");
+                fav = fb;
             }
-            g.Children.Add(pic);
-            var wrap = new Grid();
-            wrap.Children.Add(g); wrap.Children.Add(outer);
-            b.Child = wrap;
-            var x = Btn.Icon("close", 30, 30, 16, 15); x.HorizontalAlignment = HorizontalAlignment.Right; x.VerticalAlignment = VerticalAlignment.Top; x.Margin = new Thickness(0, 7, 6, 0);
-            x.SetValue(Panel.ZIndexProperty, 5);
-            var holder = new Grid(); holder.Children.Add(b); holder.Children.Add(x);
-            b.Click += () => Activate(t);
-            x.Click += () => { CloseTab(t, true); if (overlayOpen) { if (!Visible.Any()) { HideOverviewQuiet(); NewTab(""); } else { if (!tabs.Contains(active) || active == null) active = Visible.First(); RenderOverview(); RebuildStrip(); SyncChrome(); } } };
-            b.MouseRightButtonUp += (s, e) => { TabMenu(t, b); e.Handled = true; };
-            return holder;
+            fav.Margin = new Thickness(0, 0, 10, 0); fav.VerticalAlignment = VerticalAlignment.Center;
+            top.Children.Add(fav);
+            var tt = Ui.Txt(t.Label, 14, "INK", on); tt.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(tt, 1); top.Children.Add(tt);
+            var x = Btn.Icon("close", 42, 42, 16, 21);
+            x.Click += () => { CloseTab(t, true); AfterOverviewClose(); };
+            Grid.SetColumn(x, 2); top.Children.Add(x);
+            col.Children.Add(top);
+            var pic = new Border { Height = 168, CornerRadius = new CornerRadius(13), Margin = new Thickness(6, 0, 6, 6), ClipToBounds = true };
+            pic.SetResourceReference(Border.BackgroundProperty, "SHADE");
+            if (t.Thumb != null) pic.Child = new Image { Source = t.Thumb, Stretch = Stretch.UniformToFill, VerticalAlignment = VerticalAlignment.Top };
+            col.Children.Add(pic);
+            card.Child = col;
+            wrap.Children.Add(card);
+            card.MouseLeftButtonUp += (s, e) => { if (!x.IsMouseOver) Activate(t); };
+            card.MouseRightButtonUp += (s, e) => { TabMenu(t, card); e.Handled = true; };
+            return wrap;
+        }
+
+        void AfterOverviewClose()
+        {
+            if (!Visible.Any()) { HideOverviewQuiet(); active = null; NewTab(""); return; }
+            if (active == null || !tabs.Contains(active)) active = Visible.First();
+            RenderOverview(); RebuildStrip(); SyncChrome();
         }
     }
 }

@@ -21,7 +21,7 @@ namespace Air
             ["BG"] = new uint[] { 0xFF101012, 0xFFFFFFFF },
             ["FIELD"] = new uint[] { 0xFF26272B, 0xFFF1F2F5 },
             ["SOFT"] = new uint[] { 0xFF26272B, 0xFFF1F2F5 },
-            ["SHADE"] = new uint[] { 0xFF303136, 0xFFE6E8EE },
+            ["SHADE"] = new uint[] { 0x1FFFFFFF, 0x14000000 },
             ["CARD"] = new uint[] { 0xFF1C1C1F, 0xFFF6F7F9 },
             ["STRIP"] = new uint[] { 0xFF2B2C30, 0xFFE8E9ED },
             ["LINK"] = new uint[] { 0xFFA0A5FF, 0xFF4C54D2 },
