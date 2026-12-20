@@ -1,6 +1,8 @@
 name: Windows screenshots
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   shot:
     runs-on: windows-latest
@@ -27,3 +29,14 @@ jobs:
           Get-Content "$env:APPDATA\Air\crash.log" -ErrorAction SilentlyContinue | Out-File -Append shots\log.txt
       - uses: actions/upload-artifact@v4
         with: { name: shots, path: shots }
+      - name: Publish screenshots to a branch
+        shell: pwsh
+        run: |
+          git config user.name "ci"; git config user.email "ci@example.com"
+          git checkout --orphan screenshots
+          git rm -rf . -q 2>$null
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item shots\* out\
+          git add -f out
+          git commit -qm "screenshots"
+          git push -f origin screenshots
