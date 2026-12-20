@@ -28,7 +28,7 @@ namespace Air
 
         void BuildSheet()
         {
-            sheetLayer = new Grid { Visibility = Visibility.Collapsed };
+            sheetLayer = new Grid { Visibility = Visibility.Collapsed, LayoutTransform = Ui.Zoom() };
             sheetLayer.SetResourceReference(Panel.BackgroundProperty, "BG");
             Grid.SetRow(sheetLayer, 6);
             sheetLayer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });

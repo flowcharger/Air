@@ -33,7 +33,7 @@ namespace Air
         {
             homeView = new Grid { Visibility = Visibility.Collapsed };
             homeScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            homePage = new StackPanel();
+            homePage = new StackPanel { LayoutTransform = Ui.Zoom() };
             homeScroll.Content = homePage;
             homeView.Children.Add(homeScroll);
 
@@ -48,7 +48,7 @@ namespace Air
                 bool show = homeScroll.VerticalOffset > homeScroll.ViewportHeight * 0.6 && News.IsStale && Store.D.S.NewsOn && !priv;
                 loadPill.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             };
-            homeScroll.SizeChanged += (s, e) => { if (homeFirst != null) homeFirst.Height = Math.Max(100, homeScroll.ActualHeight); };
+            homeScroll.SizeChanged += (s, e) => { if (homeFirst != null) homeFirst.Height = Math.Max(100, homeScroll.ActualHeight / Ui.Scale); };
             PagesHost.Children.Add(homeView);
         }
 
@@ -84,7 +84,7 @@ namespace Air
         {
             PaintHomeBg();
             homePage.Children.Clear();
-            homeFirst = new Border { Height = Math.Max(100, homeScroll.ActualHeight > 0 ? homeScroll.ActualHeight : 500) };
+            homeFirst = new Border { Height = Math.Max(100, (homeScroll.ActualHeight > 0 ? homeScroll.ActualHeight : 500) / Ui.Scale) };
             homePage.Children.Add(homeFirst);
             if (!Store.D.S.NewsOn || priv) return;
 

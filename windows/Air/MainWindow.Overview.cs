@@ -18,7 +18,7 @@ namespace Air
 
         void BuildOverview()
         {
-            overviewLayer = new Grid { Visibility = Visibility.Collapsed };
+            overviewLayer = new Grid { Visibility = Visibility.Collapsed, LayoutTransform = Ui.Zoom() };
             overviewLayer.SetResourceReference(Panel.BackgroundProperty, "BG");
             Grid.SetRow(overviewLayer, 6);
             overviewLayer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

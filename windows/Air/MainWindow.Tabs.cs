@@ -326,13 +326,13 @@ namespace Air
             sugUrls.Add(Norm(q));
             sugList.Children.Add(SugRow(Ui.IsWeb(Norm(q)) && Norm(q) != EngineUrl() + Uri.EscapeDataString(q) ? "globe" : "search", q, "Go or search", 0));
             var hits = new List<string[]>();
-            if (!Store.D.S.Suggestions) { sugSel = 0; PaintSug(); sugCard.Card.Width = Math.Max(420, omni.ActualWidth); sugCard.Pop.PlacementTarget = omni; sugCard.Pop.Placement = PlacementMode.Custom; sugCard.Pop.CustomPopupPlacementCallback = (ps, ts, o) => new[] { new CustomPopupPlacement(new Point(-18, ts.Height - 12), PopupPrimaryAxis.None) }; sugCard.Pop.IsOpen = true; sugOpen = true; return; }
+            if (!Store.D.S.Suggestions) { sugSel = 0; PaintSug(); sugCard.Card.Width = Math.Max(420 / Ui.Scale, omni.ActualWidth / Ui.Scale); sugCard.Pop.PlacementTarget = omni; sugCard.Pop.Placement = PlacementMode.Custom; sugCard.Pop.CustomPopupPlacementCallback = (ps, ts, o) => new[] { new CustomPopupPlacement(new Point(-18, ts.Height - 12), PopupPrimaryAxis.None) }; sugCard.Pop.IsOpen = true; sugOpen = true; return; }
             foreach (var b in Store.D.Bookmarks) if (b.Url.ToLowerInvariant().Contains(low) || (b.Title ?? "").ToLowerInvariant().Contains(low)) hits.Add(new[] { "bookmark", b.Title, b.Url });
             foreach (var h in Store.D.History.AsEnumerable().Reverse()) { if (hits.Count > 6) break; if (h.Url.ToLowerInvariant().Contains(low) || (h.Title ?? "").ToLowerInvariant().Contains(low)) if (!hits.Any(x => x[2] == h.Url)) hits.Add(new[] { "recent", h.Title, h.Url }); }
             int i = 1;
             foreach (var h in hits.Take(6)) { sugUrls.Add(h[2]); sugList.Children.Add(SugRow(h[0], string.IsNullOrEmpty(h[1]) ? Ui.HostOf(h[2]) : h[1], Ui.Pretty(h[2]), i)); i++; }
             sugSel = 0; PaintSug();
-            sugCard.Card.Width = Math.Max(420, omni.ActualWidth);
+            sugCard.Card.Width = Math.Max(420 / Ui.Scale, omni.ActualWidth / Ui.Scale);
             sugCard.Pop.PlacementTarget = omni;
             sugCard.Pop.Placement = PlacementMode.Custom;
             sugCard.Pop.CustomPopupPlacementCallback = (ps, ts, o) => new[] { new CustomPopupPlacement(new Point(-18, ts.Height - 12), PopupPrimaryAxis.None) };

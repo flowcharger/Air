@@ -141,7 +141,7 @@ namespace Air
         public PopCard(double width)
         {
             this.width = width;
-            Card = new Border { CornerRadius = new CornerRadius(24), Padding = new Thickness(8), Width = width, Effect = Ui.Shadow(), Margin = new Thickness(18) };
+            Card = new Border { CornerRadius = new CornerRadius(24), Padding = new Thickness(8), Width = width, Effect = Ui.Shadow(), Margin = new Thickness(18), LayoutTransform = Ui.Zoom() };
             Card.SetResourceReference(Border.BackgroundProperty, "BAR");
             Ui.Line(Card, "LINE");
             Pop = new Popup { AllowsTransparency = true, StaysOpen = false, Child = Card, PopupAnimation = PopupAnimation.Fade };

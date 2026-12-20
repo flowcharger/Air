@@ -56,6 +56,9 @@ namespace Air
 
     public static class Ui
     {
+        // Android dp are 1/160 inch, WPF units 1/96 inch: scale everything drawn by Air so it keeps its proportions.
+        public const double Scale = 1.3;
+        public static ScaleTransform Zoom() { return new ScaleTransform(Scale, Scale); }
         public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Text, Segoe UI");
 
         public static void Res(FrameworkElement e, DependencyProperty p, string key) { e.SetResourceReference(p, key); }

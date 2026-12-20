@@ -75,8 +75,10 @@ namespace Air
             outer.Children.Add(root);
             Content = outer;
 
-            int[] rows = { 46, 52, 38, 3 };
-            foreach (int h in rows) root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(h) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // permission bar
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // find bar
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -117,7 +119,7 @@ namespace Air
 
         void BuildStrip()
         {
-            strip = new Border();
+            strip = new Border { Height = 46, LayoutTransform = Ui.Zoom() };
             strip.SetResourceReference(Border.BackgroundProperty, "STRIP");
             Grid.SetRow(strip, 0);
             var g = new Grid();
@@ -171,7 +173,7 @@ namespace Air
 
         void BuildToolbar()
         {
-            toolbar = new Border();
+            toolbar = new Border { Height = 52, LayoutTransform = Ui.Zoom() };
             toolbar.SetResourceReference(Border.BackgroundProperty, "BAR");
             Grid.SetRow(toolbar, 1);
             var g = new Grid { Margin = new Thickness(6, 0, 6, 0) };
@@ -264,7 +266,7 @@ namespace Air
 
         void BuildBookmarkBar()
         {
-            bmbar = new Border();
+            bmbar = new Border { Height = 38, LayoutTransform = Ui.Zoom() };
             bmbar.SetResourceReference(Border.BackgroundProperty, "BAR");
             Grid.SetRow(bmbar, 2);
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
