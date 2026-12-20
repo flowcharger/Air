@@ -22,6 +22,12 @@ namespace Air
         public List<string> NewsSources { get; set; } = new List<string> { "bbc", "aljazeera", "dw", "verge" };
         public string Bg { get; set; } = "plain";
         public string BgImage { get; set; } = "";
+        public bool Suggestions { get; set; } = true;
+        public bool SafeSearch { get; set; } = true;
+        public bool ClearOnExit { get; set; } = false;
+        public bool AskLocation { get; set; } = true;
+        public bool AskMedia { get; set; } = true;
+        public string CustomEngine { get; set; } = "";
     }
 
     public class Bookmark { public string Url { get; set; } = ""; public string Title { get; set; } = ""; public long Ts { get; set; } }

@@ -11,7 +11,8 @@ namespace Air
 {
     public partial class MainWindow
     {
-        Grid sheetLayer;
+        Grid sheetLayer, settingsHost;
+        ScrollViewer sheetScroll;
         StackPanel sheetBody;
         TextBlock sheetTitle;
         StackPanel sheetActions;
@@ -32,13 +33,16 @@ namespace Air
             Grid.SetRow(sheetLayer, 6);
             sheetLayer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
             sheetLayer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            var head = new Grid { Margin = new Thickness(20, 0, 20, 0) };
+            sheetLayer.RowDefinitions[0].Height = GridLength.Auto;
+            var head = new Grid { Margin = new Thickness(14, 12, 14, 8) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var back = Btn.Icon("back", 44, 44, 22, 22); back.Click += () => CloseSheet();
+            var back = new Btn("SOFT", "SHADE", 22) { Width = 44, Height = 44, ToolTip = "Back" };
+            var bi = Ui.Icon("back", 24); bi.HorizontalAlignment = HorizontalAlignment.Center; bi.VerticalAlignment = VerticalAlignment.Center; back.Child = bi;
+            back.Click += () => CloseSheet();
             head.Children.Add(back);
-            sheetTitle = Ui.Txt("", 20, "INK", true); sheetTitle.VerticalAlignment = VerticalAlignment.Center; sheetTitle.Margin = new Thickness(8, 0, 0, 0);
+            sheetTitle = Ui.Txt("", 24, "INK", true); sheetTitle.VerticalAlignment = VerticalAlignment.Center; sheetTitle.Margin = new Thickness(16, 0, 0, 0);
             Grid.SetColumn(sheetTitle, 1); head.Children.Add(sheetTitle);
             sheetActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(sheetActions, 2); head.Children.Add(sheetActions);
@@ -47,7 +51,11 @@ namespace Air
             Grid.SetRow(sv, 1);
             sheetBody = new StackPanel { Width = 760, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 40) };
             sv.Content = sheetBody;
+            sheetScroll = sv;
             sheetLayer.Children.Add(sv);
+            settingsHost = new Grid { Visibility = Visibility.Collapsed };
+            Grid.SetRow(settingsHost, 1);
+            sheetLayer.Children.Add(settingsHost);
             root.Children.Add(sheetLayer);
         }
 
@@ -73,13 +81,16 @@ namespace Air
         void RenderSheet()
         {
             sheetBody.Children.Clear(); sheetActions.Children.Clear();
+            bool st = sheetKind == "settings";
+            sheetScroll.Visibility = st ? Visibility.Collapsed : Visibility.Visible;
+            settingsHost.Visibility = st ? Visibility.Visible : Visibility.Collapsed;
             switch (sheetKind)
             {
                 case "history": SheetHistory(); break;
                 case "bookmarks": SheetBookmarks(); break;
                 case "downloads": SheetDownloads(); break;
                 case "recent": SheetRecent(); break;
-                case "settings": SheetSettings(); break;
+                case "settings": sheetTitle.Text = "Settings"; BuildSettings(); break;
             }
         }
 
@@ -157,81 +168,6 @@ namespace Air
                 var it = c;
                 sheetBody.Children.Add(W.Row("recent", string.IsNullOrEmpty(c.Title) ? Ui.HostOf(c.Url) : c.Title, Ui.Pretty(c.Url), null, () => { closed.Remove(it); CloseSheetQuiet(); NewTab(it.Url, null, null, true, it.Group); }, 58));
             }
-        }
-
-        // ---------- settings ----------
-        AirSwitch Sw(bool v, Action<bool> on) { var s = new AirSwitch(v); s.Toggled += on; return s; }
-
-        void Sect(string title, params FrameworkElement[] rows)
-        {
-            sheetBody.Children.Add(W.Heading(title));
-            var card = W.CardBox();
-            var sp = new StackPanel();
-            for (int i = 0; i < rows.Length; i++) { if (i > 0) sp.Children.Add(W.Sep(16)); sp.Children.Add(rows[i]); }
-            card.Child = sp;
-            sheetBody.Children.Add(card);
-        }
-
-        FrameworkElement Choice(string icon, string title, string current, Action open)
-        {
-            var t = Ui.Txt(current, 13.5, "MUTED");
-            return W.Row(icon, title, null, t, open, 56, false);
-        }
-
-        void SheetSettings()
-        {
-            sheetTitle.Text = "Settings";
-            var S = Store.D.S;
-            Sect("General",
-                Choice("globe", "Language", LangName(S.Language), () => ShowLanguagePicker(() => { Store.D.S.Language = langChoice; Store.Save(); foreach (var t in tabs) t.Dispose(); var keep = tabs.ToList(); tabs.Clear(); active = null; foreach (var k in keep) NewTab(k.Url, k.Priv, null, false); var v = Visible.ToList(); if (v.Count > 0) Activate(v[0]); else NewTab(""); OpenSheet("settings"); }, true)),
-                Choice("palette", "Theme", S.Theme == "dark" ? "Dark" : S.Theme == "light" ? "Light" : "System", () => Pick("Theme", new[] { new[] { "system", "System" }, new[] { "light", "Light" }, new[] { "dark", "Dark" } }, S.Theme, v => { S.Theme = v; Store.Save(); Program.ApplyTheme(); RenderSheet(); })),
-                Choice("search", "Search engine", Engines.ContainsKey(S.Engine) ? Engines[S.Engine][0] : "Brave Search", () => Pick("Search engine", Engines.Select(e => new[] { e.Key, e.Value[0] }).ToArray(), S.Engine, v => { S.Engine = v; Store.Save(); RenderSheet(); })),
-                W.Row("recent", "Restore tabs on start", null, Sw(S.Restore, on => { S.Restore = on; Store.Save(); }), null),
-                W.Row("bookmark", "Show bookmark bar", null, Sw(S.BookmarkBar, on => { S.BookmarkBar = on; Store.Save(); ApplyBookmarkBar(); }), null));
-            Sect("Privacy and security",
-                W.Row("shield", "Air Block", "Blocks ads and trackers in every page", Sw(S.AdBlock, on => { S.AdBlock = on; Store.Save(); foreach (var t in tabs) t.RefreshScript(); }), null),
-                W.Row("lock", "Always use HTTPS", "Typed addresses start with https://", Sw(S.Https, on => { S.Https = on; Store.Save(); }), null),
-                W.Row("shield", "Block pop-ups and redirects", "Off by default. You can also set this per site with the gear.", Sw(S.BlockPopups, on => { S.BlockPopups = on; Store.Save(); }), null),
-                W.Row("trash", "Clear browsing data", "History, cookies and cache", null, () => ClearData(), 60, true));
-            Sect("Start page",
-                W.Row("globe", "Show news", "From each outlet's own public feed", Sw(S.NewsOn, on => { S.NewsOn = on; Store.Save(); }), null),
-                Choice("image", "Background", S.Bg == "plain" ? "Plain" : S.Bg == "picture" ? "Picture" : char.ToUpper(S.Bg[0]) + S.Bg.Substring(1), () => Pick("Background", new[] { new[] { "plain", "Plain" }, new[] { "gold", "Gold" }, new[] { "blush", "Blush" }, new[] { "sage", "Sage" }, new[] { "sky", "Sky" }, new[] { "picture", "Picture…" } }, S.Bg, v =>
-                {
-                    if (v == "picture")
-                    {
-                        var dlg = new OpenFileDialog { Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.webp" };
-                        if (dlg.ShowDialog() == true) { S.BgImage = dlg.FileName; S.Bg = "picture"; }
-                    }
-                    else S.Bg = v;
-                    Store.Save(); RenderSheet();
-                })),
-                NewsSources());
-            Sect("Bookmarks",
-                W.Row("download", "Import bookmarks", "From an HTML file exported by any browser", null, () => ImportBookmarks(), 60, true),
-                W.Row("share", "Export bookmarks", "Save as an HTML file", null, () => ExportBookmarks(), 60, true));
-            Sect("About",
-                W.Row("logo", "Air for Windows", "Chromium engine through Microsoft WebView2. Version 2.0", null, null, 60));
-        }
-
-        FrameworkElement NewsSources()
-        {
-            var wp = new WrapPanel { Margin = new Thickness(16, 8, 16, 12) };
-            foreach (var f in News.Feeds)
-            {
-                var id = f.Key;
-                bool on = Store.D.S.NewsSources.Contains(id);
-                var pill = W.Pill(f.Value[0], on, () =>
-                {
-                    if (Store.D.S.NewsSources.Contains(id)) Store.D.S.NewsSources.Remove(id); else Store.D.S.NewsSources.Add(id);
-                    Store.Save(); RenderSheet();
-                });
-                pill.Margin = new Thickness(0, 0, 8, 8);
-                wp.Children.Add(pill);
-            }
-            var box = new StackPanel();
-            var h = Ui.Txt("News sources", 15, "INK", true); h.Margin = new Thickness(16, 12, 0, 0);
-            box.Children.Add(h); box.Children.Add(wp);
-            return box;
         }
 
         void Pick(string title, string[][] opts, string cur, Action<string> chosen)

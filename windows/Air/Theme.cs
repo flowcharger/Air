@@ -30,6 +30,8 @@ namespace Air
             ["ACCENT"] = new uint[] { 0xFF6C71F5, 0xFF6C71F5 },
             ["TONAL"] = new uint[] { 0xFFC5C9F6, 0xFFD6DDFF },
             ["DANGER"] = new uint[] { 0xFFFF6B5E, 0xFFD93025 },
+            ["MINT"] = new uint[] { 0xFF303136, 0xFFE6E8EE },
+            ["ON_INK"] = new uint[] { 0xFF101012, 0xFFFFFFFF },
             ["WHITE"] = new uint[] { 0xFFFFFFFF, 0xFFFFFFFF },
         };
 

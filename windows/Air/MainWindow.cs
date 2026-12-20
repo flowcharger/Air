@@ -585,16 +585,23 @@ namespace Air
             if (lower.StartsWith("http://") || lower.StartsWith("https://") || lower.StartsWith("file:") || lower.StartsWith("about:") || lower.StartsWith("view-source:")) return q;
             if (System.Text.RegularExpressions.Regex.IsMatch(q, @"^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(/|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return "http://" + q;
             if (!q.Contains(" ") && System.Text.RegularExpressions.Regex.IsMatch(q, @"^[^\s/]+\.[a-zA-Z]{2,}(:\d+)?([/?#]|$)")) return (Store.D.S.Https ? "https://" : "http://") + q;
-            return EngineUrl() + Uri.EscapeDataString(q);
+            return EngineUrl() + Uri.EscapeDataString(q) + (Store.D.S.Engine == "google" && Store.D.S.SafeSearch ? "&safe=active" : "");
         }
 
         public static readonly Dictionary<string, string[]> Engines = new Dictionary<string, string[]>
         {
-            ["brave"] = new[] { "Brave Search", "https://search.brave.com/search?q=" },
             ["google"] = new[] { "Google", "https://www.google.com/search?q=" },
+            ["brave"] = new[] { "Brave Search", "https://search.brave.com/search?q=" },
             ["duckduckgo"] = new[] { "DuckDuckGo", "https://duckduckgo.com/?q=" },
             ["bing"] = new[] { "Bing", "https://www.bing.com/search?q=" },
+            ["startpage"] = new[] { "Startpage", "https://www.startpage.com/do/search?q=" },
             ["ecosia"] = new[] { "Ecosia", "https://www.ecosia.org/search?q=" },
+            ["qwant"] = new[] { "Qwant", "https://www.qwant.com/?q=" },
+            ["yahoo"] = new[] { "Yahoo", "https://search.yahoo.com/search?p=" },
+            ["yandex"] = new[] { "Yandex", "https://yandex.com/search/?text=" },
+            ["mojeek"] = new[] { "Mojeek", "https://www.mojeek.com/search?q=" },
+            ["perplexity"] = new[] { "Perplexity", "https://www.perplexity.ai/search?q=" },
+            ["wikipedia"] = new[] { "Wikipedia", "https://en.wikipedia.org/wiki/Special:Search?go=Go&search=" },
         };
         string EngineUrl() { string[] e; return Engines.TryGetValue(Store.D.S.Engine, out e) ? e[1] : Engines["brave"][1]; }
 

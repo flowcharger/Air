@@ -16,6 +16,7 @@ namespace Air
                 e.Handled = true;
             };
             Store.Load();
+            if (Store.D.S.ClearOnExit) { try { System.IO.Directory.Delete(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Air", "WebView"), true); } catch { } }
             AdBlock.Init();
             var th = Store.D.S.Theme;
             bool dark = th == "dark" || (th != "light" && SystemDark());

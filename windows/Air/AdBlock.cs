@@ -16,6 +16,7 @@ namespace Air
             "turnstile.com","reddit.com","redd.it","redditmedia.com","redditstatic.com","vimeo.com","vimeocdn.com","twimg.com","fbcdn.net",
             "cdninstagram.com","imgur.com","ttvnw.net","twitch.tv","dmcdn.net","dailymotion.com","tiktokcdn.com","soundcloud.com","sndcdn.com"
         };
+        public static int HostCount { get { return all.Count; } }
         static HashSet<string> all = new HashSet<string>(), third = new HashSet<string>(), exc = new HashSet<string>(Except);
 
         public static string Resource(string name)

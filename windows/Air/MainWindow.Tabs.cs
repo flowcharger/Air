@@ -238,35 +238,26 @@ namespace Air
         public void RebuildGroupBoxes()
         {
             groupBoxes.Children.Clear();
-            var groups = Store.D.Groups.Where(g => Visible.Any(t => t.GroupId == g.Id)).Take(4).ToList();
-            for (int slot = 0; slot < 4; slot++)
+            var groups = Store.D.Groups.Where(g => Visible.Any(t => t.GroupId == g.Id)).Take(8).ToList();
+            foreach (var g in groups)
             {
-                var g = slot < groups.Count ? groups[slot] : null;
                 var box = new Btn(null, "HOVER", 8) { Width = 26, Height = 26, Margin = new Thickness(0, 0, 5, 0) };
-                if (g != null)
-                {
-                    var col = GroupColor(g);
-                    var inner = new Border { Background = new SolidColorBrush(col), CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
-                    var nm = (g.Name ?? "").Trim();
-                    inner.Child = new TextBlock { Text = nm.Length > 0 ? nm.Substring(0, 1).ToUpperInvariant() : "G", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                    box.Child = inner; box.ToolTip = "Tab group " + g.Name;
-                    var gg = g;
-                    box.Click += () => { var first = Visible.FirstOrDefault(t => t.GroupId == gg.Id); if (first != null) Activate(first); };
-                    box.MouseRightButtonUp += (s, e) => { GroupMenu(gg, box); e.Handled = true; };
-                }
-                else
-                {
-                    var inner = new Border { CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
-                    inner.SetResourceReference(Border.BorderBrushProperty, "LINE"); inner.BorderThickness = new Thickness(1);
-                    var pl = Ui.Txt("+", 15, "MUTED"); pl.HorizontalAlignment = HorizontalAlignment.Center; pl.VerticalAlignment = VerticalAlignment.Center;
-                    inner.Child = pl; box.Child = inner; box.ToolTip = "New tab group";
-                    box.Click += () => { if (active != null && !active.Priv) NewGroupWith(active); else Toast("Open a normal tab first"); };
-                }
+                var col = GroupColor(g);
+                var inner = new Border { Background = new SolidColorBrush(col), CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
+                var nm = (g.Name ?? "").Trim();
+                inner.Child = new TextBlock { Text = nm.Length > 0 ? nm.Substring(0, 1).ToUpperInvariant() : "G", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                box.Child = inner; box.ToolTip = "Tab group " + g.Name;
+                var gg = g;
+                box.Click += () => { var first = Visible.FirstOrDefault(x => x.GroupId == gg.Id); if (first != null) Activate(first); };
+                box.MouseRightButtonUp += (s, e) => { GroupMenu(gg, box); e.Handled = true; };
                 groupBoxes.Children.Add(box);
             }
-            var gap = new Border { Width = 1, Height = 18, Margin = new Thickness(3, 0, 8, 0) };
-            gap.SetResourceReference(Border.BackgroundProperty, "LINE");
-            groupBoxes.Children.Add(gap);
+            if (groups.Count > 0)
+            {
+                var gap = new Border { Width = 1, Height = 18, Margin = new Thickness(3, 0, 8, 0) };
+                gap.SetResourceReference(Border.BackgroundProperty, "LINE");
+                groupBoxes.Children.Add(gap);
+            }
         }
 
         // ---------- bookmark bar ----------
@@ -335,6 +326,7 @@ namespace Air
             sugUrls.Add(Norm(q));
             sugList.Children.Add(SugRow(Ui.IsWeb(Norm(q)) && Norm(q) != EngineUrl() + Uri.EscapeDataString(q) ? "globe" : "search", q, "Go or search", 0));
             var hits = new List<string[]>();
+            if (!Store.D.S.Suggestions) { sugSel = 0; PaintSug(); sugCard.Card.Width = Math.Max(420, omni.ActualWidth); sugCard.Pop.PlacementTarget = omni; sugCard.Pop.Placement = PlacementMode.Custom; sugCard.Pop.CustomPopupPlacementCallback = (ps, ts, o) => new[] { new CustomPopupPlacement(new Point(-18, ts.Height - 12), PopupPrimaryAxis.None) }; sugCard.Pop.IsOpen = true; sugOpen = true; return; }
             foreach (var b in Store.D.Bookmarks) if (b.Url.ToLowerInvariant().Contains(low) || (b.Title ?? "").ToLowerInvariant().Contains(low)) hits.Add(new[] { "bookmark", b.Title, b.Url });
             foreach (var h in Store.D.History.AsEnumerable().Reverse()) { if (hits.Count > 6) break; if (h.Url.ToLowerInvariant().Contains(low) || (h.Title ?? "").ToLowerInvariant().Contains(low)) if (!hits.Any(x => x[2] == h.Url)) hits.Add(new[] { "recent", h.Title, h.Url }); }
             int i = 1;
