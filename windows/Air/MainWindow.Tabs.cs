@@ -39,82 +39,86 @@ namespace Air
         public void RebuildStrip()
         {
             tabPanel.Children.Clear();
-            string lastGroup = null;
-            foreach (var t in Visible)
-            {
-                var g = GroupOf(t);
-                if (g != null && g.Id != lastGroup) tabPanel.Children.Add(GroupChip(g));
-                lastGroup = g == null ? null : g.Id;
-                if (g != null && g.Collapsed && t != active) continue;
-                tabPanel.Children.Add(TabView(t, g));
-            }
+            foreach (var t in Visible) tabPanel.Children.Add(TabView(t, GroupOf(t)));
             tabPanel.Children.Add(btnPlus);
             counterText.Text = Visible.Count().ToString();
-        }
-
-        FrameworkElement GroupChip(Group g)
-        {
-            var col = GroupColor(g);
-            var chip = new Btn(null, "HOVER", 9) { Height = 24, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 2, 10) };
-            var inner = new Border { Background = new SolidColorBrush(col), CornerRadius = new CornerRadius(9), Padding = new Thickness(9, 0, 9, 0), IsHitTestVisible = false };
-            var t = new TextBlock { Text = string.IsNullOrEmpty(g.Name) ? " " : g.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Foreground = Lum(col) > 0.6 ? Brushes.Black : Brushes.White, MaxWidth = 120, TextTrimming = TextTrimming.CharacterEllipsis };
-            inner.Child = t;
-            chip.Child = inner;
-            TabPanel.SetKind(chip, 1);
-            chip.Click += () => { g.Collapsed = !g.Collapsed; Store.Save(); RebuildStrip(); RebuildGroupBoxes(); };
-            chip.MouseRightButtonUp += (s, e) => { GroupMenu(g, chip); e.Handled = true; };
-            return chip;
+            RebuildGroupBoxes();
         }
 
         static double Lum(Color c) { return (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255; }
 
         Tab dragTab; Point dragStart; bool dragging;
 
+        // ChromeTabDrawable: the open tab has a curved foot on each side that flows into the toolbar;
+        // the others only get a thin divider on their right edge.
         FrameworkElement TabView(Tab t, Group g)
         {
             bool on = t == active;
-            var b = new Border { Height = 38, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(12, 12, 0, 0), Margin = new Thickness(1, 0, 1, 0), Cursor = Cursors.Arrow };
-            if (on) b.SetResourceReference(Border.BackgroundProperty, "BAR"); else b.Background = Brushes.Transparent;
+            var b = new Grid { Height = 40, VerticalAlignment = VerticalAlignment.Bottom, Background = Brushes.Transparent };
             TabPanel.SetKind(b, 0);
-            var grid = new Grid { Margin = new Thickness(16, 0, 8, 0) };
+            if (on)
+            {
+                var shape = new System.Windows.Shapes.Path { StrokeThickness = 0 };
+                shape.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "BAR");
+                b.SizeChanged += (s, e) =>
+                {
+                    double w = e.NewSize.Width, h = e.NewSize.Height, f = Math.Min(15, h * 0.38), r = f;
+                    var sg = new StreamGeometry();
+                    using (var c = sg.Open())
+                    {
+                        if (w < 2 * (f + r)) { c.BeginFigure(new Point(0, h + r), true, true); c.LineTo(new Point(0, r), true, false); c.LineTo(new Point(w, r), true, false); c.LineTo(new Point(w, h + r), true, false); }
+                        else
+                        {
+                            c.BeginFigure(new Point(0, h), true, true);
+                            c.QuadraticBezierTo(new Point(f, h), new Point(f, h - f), true, false);
+                            c.LineTo(new Point(f, r), true, false);
+                            c.QuadraticBezierTo(new Point(f, 0), new Point(f + r, 0), true, false);
+                            c.LineTo(new Point(w - f - r, 0), true, false);
+                            c.QuadraticBezierTo(new Point(w - f, 0), new Point(w - f, r), true, false);
+                            c.LineTo(new Point(w - f, h - f), true, false);
+                            c.QuadraticBezierTo(new Point(w - f, h), new Point(w, h), true, false);
+                        }
+                    }
+                    sg.Freeze(); shape.Data = sg;
+                };
+                b.Children.Add(shape);
+                if (g != null)
+                {
+                    var bar = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(30, 0, 30, 0), Background = new SolidColorBrush(GroupColor(g)), IsHitTestVisible = false };
+                    b.Children.Add(bar);
+                }
+            }
+            else
+            {
+                var div = new Border { Width = 1, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Height = 12, IsHitTestVisible = false };
+                div.SetResourceReference(Border.BackgroundProperty, "LINE");
+                b.Children.Add(div);
+            }
+            var grid = new Grid { Margin = new Thickness(24, 0, 22, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             FrameworkElement fav;
-            if (t.Loading) { fav = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(C.Col("LINK")), Opacity = 0.7 }; }
-            else if (t.Fav != null && !t.Home) fav = new Image { Source = t.Fav, Width = 16, Height = 16 };
-            else if (t.Priv) { var pl = Ui.Txt("P", 12, "INK", true); pl.HorizontalAlignment = HorizontalAlignment.Center; fav = pl; }
+            if (t.Fav != null && !t.Home && !t.Priv) fav = new Image { Source = t.Fav, Width = 18, Height = 18 };
+            else if (t.Priv) { var pl = Ui.Txt("P", 12, "INK", true); pl.HorizontalAlignment = HorizontalAlignment.Center; pl.VerticalAlignment = VerticalAlignment.Center; fav = new Grid { Width = 20, Height = 20, Children = { pl } }; }
             else fav = LogoImg(18);
-            fav.Margin = new Thickness(0, 0, 8, 0); fav.Width = double.NaN; fav.VerticalAlignment = VerticalAlignment.Center;
+            fav.Margin = new Thickness(1, 0, 0, 0); fav.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(fav);
-            var title = Ui.Txt(t.Label, 13, on ? "INK" : "MUTED", on);
-            title.VerticalAlignment = VerticalAlignment.Center;
+            var title = Ui.Txt(t.Label, 13, on ? "INK" : "MUTED");
+            title.VerticalAlignment = VerticalAlignment.Center; title.Margin = new Thickness(8, 0, 4, 0);
             Grid.SetColumn(title, 1); grid.Children.Add(title);
             if (t.Audible)
             {
-                var vi = Ui.Icon("volume", 15); vi.Margin = new Thickness(4, 0, 2, 0); vi.VerticalAlignment = VerticalAlignment.Center;
+                var vi = Btn.Icon("volume", 28, 30, 16, 14);
+                vi.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(vi, 2); grid.Children.Add(vi);
             }
-            var x = Btn.Icon("close", 24, 24, 14, 12);
+            var x = Btn.Icon("close", 30, 30, 14, 15);
             x.VerticalAlignment = VerticalAlignment.Center;
             x.Click += () => CloseTab(t);
             Grid.SetColumn(x, 3); grid.Children.Add(x);
-            b.Child = grid;
-            if (g != null)
-            {
-                var line = new Border { Height = 3, VerticalAlignment = VerticalAlignment.Top, Background = new SolidColorBrush(GroupColor(g)), CornerRadius = new CornerRadius(2, 2, 0, 0), IsHitTestVisible = false };
-                var wrap = new Grid(); wrap.Children.Add(line);
-                var overlay = new Border { Background = Brushes.Transparent, IsHitTestVisible = false };
-                wrap.Children.Add(overlay);
-                // put the group line on top of the tab content
-                var holder = new Grid(); b.Child = null; holder.Children.Add(grid); holder.Children.Add(line); b.Child = holder;
-            }
-            if (!on)
-            {
-                b.MouseEnter += (s, e) => b.SetResourceReference(Border.BackgroundProperty, "HOVER");
-                b.MouseLeave += (s, e) => b.Background = Brushes.Transparent;
-            }
+            b.Children.Add(grid);
             b.MouseLeftButtonDown += (s, e) => { Activate(t); dragTab = t; dragStart = e.GetPosition(tabPanel); dragging = false; b.CaptureMouse(); e.Handled = true; };
             b.MouseMove += (s, e) =>
             {
@@ -234,74 +238,76 @@ namespace Air
         public void RebuildGroupBoxes()
         {
             groupBoxes.Children.Clear();
-            for (int i = 0; i < 4; i++)
+            var groups = Store.D.Groups.Where(g => Visible.Any(t => t.GroupId == g.Id)).Take(4).ToList();
+            for (int slot = 0; slot < 4; slot++)
             {
-                var g = i < Store.D.Groups.Count ? Store.D.Groups[i] : null;
-                var box = new Btn(null, "HOVER", 7) { Width = 26, Height = 26, Margin = new Thickness(0, 0, 6, 0) };
+                var g = slot < groups.Count ? groups[slot] : null;
+                var box = new Btn(null, "HOVER", 8) { Width = 26, Height = 26, Margin = new Thickness(0, 0, 5, 0) };
                 if (g != null)
                 {
                     var col = GroupColor(g);
-                    int n = tabs.Count(t => t.GroupId == g.Id);
-                    var inner = new Border { Background = new SolidColorBrush(col), CornerRadius = new CornerRadius(7), Margin = new Thickness(1), IsHitTestVisible = false };
-                    inner.Child = new TextBlock { Text = n.ToString(), FontSize = 11.5, FontWeight = FontWeights.Bold, Foreground = Lum(col) > 0.6 ? Brushes.Black : Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                    box.Child = inner;
-                    box.ToolTip = g.Name + " (" + n + ")";
+                    var inner = new Border { Background = new SolidColorBrush(col), CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
+                    var nm = (g.Name ?? "").Trim();
+                    inner.Child = new TextBlock { Text = nm.Length > 0 ? nm.Substring(0, 1).ToUpperInvariant() : "G", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    box.Child = inner; box.ToolTip = "Tab group " + g.Name;
                     var gg = g;
-                    box.Click += () =>
-                    {
-                        var first = tabs.FirstOrDefault(t => t.GroupId == gg.Id);
-                        if (first == null) { NewTab("", false, null, true, gg.Id); return; }
-                        if (gg.Collapsed) { gg.Collapsed = false; Store.Save(); }
-                        Activate(first);
-                    };
+                    box.Click += () => { var first = Visible.FirstOrDefault(t => t.GroupId == gg.Id); if (first != null) Activate(first); };
                     box.MouseRightButtonUp += (s, e) => { GroupMenu(gg, box); e.Handled = true; };
                 }
                 else
                 {
-                    var inner = new Border { CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1.5), Margin = new Thickness(1), IsHitTestVisible = false };
-                    inner.SetResourceReference(Border.BorderBrushProperty, "LINE");
-                    var pl = Ui.Icon("plus", 12, "MUTED"); pl.HorizontalAlignment = HorizontalAlignment.Center; pl.VerticalAlignment = VerticalAlignment.Center;
-                    inner.Child = pl; box.Child = inner;
-                    box.ToolTip = "New tab group";
+                    var inner = new Border { CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
+                    inner.SetResourceReference(Border.BorderBrushProperty, "LINE"); inner.BorderThickness = new Thickness(1);
+                    var pl = Ui.Txt("+", 15, "MUTED"); pl.HorizontalAlignment = HorizontalAlignment.Center; pl.VerticalAlignment = VerticalAlignment.Center;
+                    inner.Child = pl; box.Child = inner; box.ToolTip = "New tab group";
                     box.Click += () => { if (active != null && !active.Priv) NewGroupWith(active); else Toast("Open a normal tab first"); };
                 }
                 groupBoxes.Children.Add(box);
             }
+            var gap = new Border { Width = 1, Height = 18, Margin = new Thickness(3, 0, 8, 0) };
+            gap.SetResourceReference(Border.BackgroundProperty, "LINE");
+            groupBoxes.Children.Add(gap);
         }
 
         // ---------- bookmark bar ----------
         public void RebuildBookmarkBar()
         {
             bmItems.Children.Clear();
-            foreach (var b in Store.D.Bookmarks.Take(24))
+            foreach (var b in Store.D.Bookmarks.Take(60))
             {
                 var bm = b;
-                var btn = new Btn(null, "HOVER", 14) { Height = 28, Margin = new Thickness(0, 0, 4, 0) };
-                var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0), IsHitTestVisible = false };
-                var tint = Ui.Tint(Ui.HostOf(b.Url));
-                var dot = new Border { Width = 16, Height = 16, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(tint), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+                var btn = new Btn(null, "HOVER", 16) { Height = 30, Margin = new Thickness(0, 0, 4, 0) };
+                var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 12, 0), IsHitTestVisible = false };
                 var host = Ui.HostOf(b.Url);
-                dot.Child = new TextBlock { Text = host.Length > 0 ? host.Substring(0, 1).ToUpperInvariant() : "?", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var dot = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
+                dot.SetResourceReference(Border.BackgroundProperty, "HOVER");
+                var lt = Ui.Txt(host.Length > 0 ? host.Substring(0, 1).ToUpperInvariant() : "?", 10); lt.HorizontalAlignment = HorizontalAlignment.Center; lt.VerticalAlignment = VerticalAlignment.Center;
+                dot.Child = lt;
                 sp.Children.Add(dot);
                 var t = Ui.Txt(string.IsNullOrEmpty(b.Title) ? host : b.Title, 13, "INK"); t.MaxWidth = 150; t.VerticalAlignment = VerticalAlignment.Center;
                 sp.Children.Add(t);
                 btn.Child = sp;
-                btn.Click += () => { if (active != null && !active.Home) NewTab(bm.Url); else Navigate(bm.Url); };
+                btn.Click += () => Navigate(bm.Url);
                 btn.MouseRightButtonUp += (s, e) =>
                 {
-                    var p = new StackPanel();
-                    p.Children.Add(W.Item("newtab", "Open in new tab", () => { ctxCard.Close(); NewTab(bm.Url); }));
-                    p.Children.Add(W.Item("eye_off", "Open in InPrivate", () => { ctxCard.Close(); NewTab(bm.Url, true); }));
-                    p.Children.Add(W.Item("trash", "Remove bookmark", () => { ctxCard.Close(); Store.D.Bookmarks.Remove(bm); Store.Save(); RebuildBookmarkBar(); SyncChrome(); }));
-                    OpenCtx(btn, p, 250); e.Handled = true;
+                    if (MessageBox.Show(this, string.IsNullOrEmpty(bm.Title) ? bm.Url : bm.Title, "Remove bookmark?", MessageBoxButton.OKCancel) == MessageBoxResult.OK)
+                    { Store.D.Bookmarks.Remove(bm); Store.Save(); RebuildBookmarkBar(); SyncChrome(); }
+                    e.Handled = true;
                 };
                 bmItems.Children.Add(btn);
             }
             if (Store.D.Bookmarks.Count == 0)
             {
-                var hint = Ui.Txt("Press Ctrl+D to bookmark a page", 12.5, "MUTED"); hint.VerticalAlignment = VerticalAlignment.Center;
+                var hint = Ui.Txt("Bookmarks you save show up here", 13, "MUTED"); hint.VerticalAlignment = VerticalAlignment.Center; hint.Margin = new Thickness(10, 0, 10, 0);
                 bmItems.Children.Add(hint);
             }
+            var all = new Btn(null, "HOVER", 16) { Height = 30, Margin = new Thickness(6, 0, 0, 0) };
+            var asp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 12, 0), IsHitTestVisible = false };
+            var ai = Ui.Icon("bookmark", 16); ai.Margin = new Thickness(0, 0, 6, 0); ai.VerticalAlignment = VerticalAlignment.Center;
+            asp.Children.Add(ai);
+            var at = Ui.Txt("All bookmarks", 13); at.VerticalAlignment = VerticalAlignment.Center; asp.Children.Add(at);
+            all.Child = asp; all.Click += () => OpenSheet("bookmarks");
+            bmItems.Children.Add(all);
         }
 
         // ---------- address suggestions ----------
