@@ -3,39 +3,58 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 
 namespace Air
 {
+    // The start page, ported from Air for Android's buildHome() and NewsView:
+    // a first screen as tall as the page (nothing on it but the background),
+    // then, scrolling down, the NEWS feed of large picture cards.
     public partial class MainWindow
     {
         Grid homeView;
         ScrollViewer homeScroll;
-        StackPanel homeBody;
+        StackPanel homePage;
+        Border homeFirst;
+        Border loadPill;
+        StackPanel newsList, newsChips;
+        string newsFilter = null;
         int homeToken;
 
-        static readonly Dictionary<string, uint[]> Backs = new Dictionary<string, uint[]>
-        {
-            ["gold"] = new uint[] { 0xFFFFF3D6, 0xFF2A2415 },
-            ["blush"] = new uint[] { 0xFFFFE6EC, 0xFF2D1A20 },
-            ["sage"] = new uint[] { 0xFFE3F1E4, 0xFF182118 },
-            ["sky"] = new uint[] { 0xFFDDEEFF, 0xFF15202B },
-        };
+        static readonly Brush GlassCard = Frozen(Color.FromArgb(0xCC, 0x2E, 0x31, 0x40));
+        static readonly Brush GlassText = Frozen(Colors.White);
+        static readonly Brush GlassMuted = Frozen(Color.FromRgb(0xB9, 0xBD, 0xCB));
+        static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
         void BuildHome()
         {
             homeView = new Grid { Visibility = Visibility.Collapsed };
-            homeView.SetResourceReference(Panel.BackgroundProperty, "BG");
-            homeScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-            homeBody = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Width = 860, Margin = new Thickness(0, 0, 0, 40) };
-            homeScroll.Content = homeBody;
+            homeScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            homePage = new StackPanel();
+            homeScroll.Content = homePage;
             homeView.Children.Add(homeScroll);
+
+            // "Load new content" shows at the top once you are reading and the news has gone stale.
+            var pt = Ui.Txt("Load new content", 14, "WHITE", true); pt.Margin = new Thickness(18, 10, 18, 10);
+            loadPill = new Border { CornerRadius = new CornerRadius(22), Child = pt, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed, Cursor = Cursors.Hand, Effect = Ui.Shadow() };
+            loadPill.SetResourceReference(Border.BackgroundProperty, "LINK");
+            loadPill.MouseLeftButtonUp += (s, e) => { loadPill.Visibility = Visibility.Collapsed; LoadNews(true); };
+            homeView.Children.Add(loadPill);
+            homeScroll.ScrollChanged += (s, e) =>
+            {
+                bool show = homeScroll.VerticalOffset > homeScroll.ViewportHeight * 0.6 && News.IsStale && Store.D.S.NewsOn && !priv;
+                loadPill.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            };
+            homeScroll.SizeChanged += (s, e) => { if (homeFirst != null) homeFirst.Height = Math.Max(100, homeScroll.ActualHeight); };
             PagesHost.Children.Add(homeView);
         }
 
+        static Color G(uint rgb) { return Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb); }
+
+        // ThemeBg.make(): plain, or a top-to-bottom gradient per preset, or the picked picture.
         void PaintHomeBg()
         {
             var bg = Store.D.S.Bg ?? "plain";
@@ -49,136 +68,118 @@ namespace Air
                 }
                 catch { }
             }
-            uint[] c;
-            if (Backs.TryGetValue(bg, out c)) homeView.Background = C.Solid(c[C.Dark ? 1 : 0]);
-            else homeView.SetResourceReference(Panel.BackgroundProperty, "BG");
+            uint[] g = null; bool d = C.Dark;
+            switch (bg)
+            {
+                case "gold": g = d ? new uint[] { 0x2A2306, 0x161618 } : new uint[] { 0xFFF1CC, 0xFBFAF4 }; break;
+                case "blush": g = d ? new uint[] { 0x2C1A20, 0x161618 } : new uint[] { 0xFBE0E8, 0xFBF6F7 }; break;
+                case "sage": g = d ? new uint[] { 0x1F2A22, 0x161618 } : new uint[] { 0xDDEBD8, 0xF4F6EF }; break;
+                case "sky": g = d ? new uint[] { 0x182534, 0x161618 } : new uint[] { 0xD8ECFA, 0xF3F8FC }; break;
+            }
+            if (g == null) homeView.SetResourceReference(Panel.BackgroundProperty, "BG");
+            else homeView.Background = new LinearGradientBrush(G(g[0]), G(g[1]), 90);
         }
 
         public void RenderHome()
         {
             PaintHomeBg();
-            homeBody.Children.Clear();
-            var logo = new Image { Source = new BitmapImage(new Uri("pack://application:,,,/Assets/logo.png", UriKind.Absolute)), Width = 84, Height = 84, Margin = new Thickness(0, 54, 0, 8), HorizontalAlignment = HorizontalAlignment.Center };
-            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-            homeBody.Children.Add(logo);
-            var name = Ui.Txt("Air", 30, "INK", true); name.HorizontalAlignment = HorizontalAlignment.Center; name.Margin = new Thickness(0, 0, 0, 26);
-            homeBody.Children.Add(name);
+            homePage.Children.Clear();
+            homeFirst = new Border { Height = Math.Max(100, homeScroll.ActualHeight > 0 ? homeScroll.ActualHeight : 500) };
+            homePage.Children.Add(homeFirst);
+            if (!Store.D.S.NewsOn || priv) return;
 
-            // bookmark tiles, 5 per row
-            var tiles = new UniformGrid { Columns = 5, Margin = new Thickness(0, 0, 0, 10) };
-            foreach (var b in Store.D.Bookmarks.Take(10)) tiles.Children.Add(Tile(b));
-            tiles.Children.Add(AddTile());
-            homeBody.Children.Add(tiles);
+            // CappedFrame(660) centred, column padding 16,8,16,40
+            var column = new StackPanel { Width = 660, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 8, 16, 40) };
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 8, 18, 8) };
+            head.Children.Add(new Border { Width = 3, Height = 30, CornerRadius = new CornerRadius(2), Background = GlassText, Margin = new Thickness(0, 0, 10, 0) });
+            var nt = new TextBlock { Text = "NEWS", FontSize = 28, FontWeight = FontWeights.Bold, Foreground = GlassText, FontFamily = Ui.Font, Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.6, Color = Colors.Black } };
+            head.Children.Add(nt);
+            head.Margin = new Thickness(2, 8, 18, 20);
+            column.Children.Add(head);
 
-            if (Store.D.S.NewsOn) RenderNewsShell(); 
-        }
-
-        FrameworkElement Tile(Bookmark b)
-        {
-            var host = Ui.HostOf(b.Url);
-            var box = new Btn(null, "HOVER", 16) { Margin = new Thickness(6), Height = 104 };
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-            var circle = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(26), HorizontalAlignment = HorizontalAlignment.Center };
-            circle.SetResourceReference(Border.BackgroundProperty, "TILE");
-            circle.Child = new TextBlock { Text = host.Length > 0 ? host.Substring(0, 1).ToUpperInvariant() : "?", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Ui.Tint(host).A == 0 ? Colors.White : Ui.Tint(host)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(circle);
-            var t = Ui.Txt(string.IsNullOrEmpty(b.Title) ? host : b.Title, 12.5); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(6, 8, 6, 0); t.MaxWidth = 130;
-            sp.Children.Add(t);
-            box.Child = sp;
-            var bm = b;
-            box.Click += () => Navigate(bm.Url);
-            box.MouseRightButtonUp += (s, e) =>
-            {
-                var p = new StackPanel();
-                p.Children.Add(W.Item("newtab", "Open in new tab", () => { ctxCard.Close(); NewTab(bm.Url); }));
-                p.Children.Add(W.Item("trash", "Remove", () => { ctxCard.Close(); Store.D.Bookmarks.Remove(bm); Store.Save(); RebuildBookmarkBar(); RenderHome(); }));
-                OpenCtx(box, p, 240); e.Handled = true;
-            };
-            return box;
-        }
-
-        FrameworkElement AddTile()
-        {
-            var box = new Btn(null, "HOVER", 16) { Margin = new Thickness(6), Height = 104 };
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-            var circle = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(26), HorizontalAlignment = HorizontalAlignment.Center };
-            circle.SetResourceReference(Border.BackgroundProperty, "TILE");
-            var pl = Ui.Icon("plus", 22); pl.HorizontalAlignment = HorizontalAlignment.Center; pl.VerticalAlignment = VerticalAlignment.Center;
-            circle.Child = pl; sp.Children.Add(circle);
-            var t = Ui.Txt("Add", 12.5); t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 8, 0, 0);
-            sp.Children.Add(t);
-            box.Child = sp;
-            box.Click += () => OpenSheet("bookmarks");
-            return box;
-        }
-
-        // ---------- news ----------
-        StackPanel newsHost;
-        string newsFilter = "";
-
-        void RenderNewsShell()
-        {
-            var head = new Grid { Margin = new Thickness(6, 18, 6, 10) };
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            head.Children.Add(Ui.Txt("News", 20, "INK", true));
-            var more = W.Pill("Load new content", false, () => LoadNews(true));
-            more.Margin = new Thickness(0);
-            Grid.SetColumn(more, 1); head.Children.Add(more);
-            homeBody.Children.Add(head);
-
-            var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var ids = Store.D.S.NewsSources.Where(i => News.Feeds.ContainsKey(i)).ToList();
-            chips.Children.Add(W.Pill("All", newsFilter == "", () => { newsFilter = ""; RenderHome(); }));
-            foreach (var id in ids) { var i2 = id; chips.Children.Add(W.Pill(News.Feeds[id][0], newsFilter == id, () => { newsFilter = i2; RenderHome(); })); }
-            homeBody.Children.Add(chips);
-            newsHost = new StackPanel();
-            homeBody.Children.Add(newsHost);
+            var chipScroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(0, 0, 0, 12) };
+            newsChips = new StackPanel { Orientation = Orientation.Horizontal };
+            chipScroll.Content = newsChips;
+            column.Children.Add(chipScroll);
+            newsList = new StackPanel();
+            column.Children.Add(newsList);
+            homePage.Children.Add(column);
             LoadNews(false);
         }
 
+        List<NewsItem> newsItems = new List<NewsItem>();
+
         async void LoadNews(bool force)
         {
+            if (newsList == null) return;
             int tok = ++homeToken;
-            newsHost.Children.Clear();
-            var host = newsHost;
-            var wait = Ui.Txt("Loading news…", 14, "MUTED"); wait.Margin = new Thickness(8, 12, 0, 0);
-            host.Children.Add(wait);
+            var list = newsList; var chips = newsChips;
+            var chosen = Store.D.S.NewsSources.Where(i => News.Feeds.ContainsKey(i)).ToList();
+            DrawChips(chosen);
+            if (chosen.Count == 0) { Status("No news channels chosen. Pick some in Settings > General > News."); return; }
+            if (newsItems.Count == 0) Status("Loading news...");
             List<NewsItem> items;
-            try { items = await News.Fetch(Store.D.S.NewsSources.ToList(), force); } catch { items = new List<NewsItem>(); }
-            if (tok != homeToken || host != newsHost) return;
-            host.Children.Clear();
-            if (newsFilter != "" && News.Feeds.ContainsKey(newsFilter)) { var nm = News.Feeds[newsFilter][0]; items = items.Where(i => i.Source == nm || i.Source == newsFilter).ToList(); }
-            if (items.Count == 0) { var e = Ui.Txt("No news right now. Check your connection.", 14, "MUTED"); e.Margin = new Thickness(8, 12, 0, 0); host.Children.Add(e); return; }
-            foreach (var it in items.Take(30)) host.Children.Add(NewsCard(it));
+            try { items = await News.Fetch(chosen, force); } catch { items = new List<NewsItem>(); }
+            if (tok != homeToken || list != newsList) return;
+            if (items.Count > 0) newsItems = items;
+            DrawNews();
+        }
+
+        void Status(string msg)
+        {
+            newsList.Children.Clear();
+            var t = new TextBlock { Text = msg, FontSize = 14, Foreground = GlassText, FontFamily = Ui.Font, TextWrapping = TextWrapping.Wrap };
+            newsList.Children.Add(new Border { Background = GlassCard, CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 14, 16, 14), Child = t });
+        }
+
+        void DrawChips(List<string> chosen)
+        {
+            newsChips.Children.Clear();
+            if (newsFilter != null && !chosen.Contains(newsFilter)) newsFilter = null;
+            Action<string, string> chip = (label, id) =>
+            {
+                bool on = newsFilter == id;
+                var t = new TextBlock { Text = label, FontSize = 14, Foreground = GlassText, FontFamily = Ui.Font, FontWeight = on ? FontWeights.Bold : FontWeights.Normal };
+                var b = new Border { CornerRadius = new CornerRadius(17), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand, Child = t };
+                b.Background = on ? Frozen(Color.FromRgb(0x3B, 0x6F, 0xE0)) : GlassCard;
+                b.MouseLeftButtonUp += (s, e) => { newsFilter = id; DrawChips(chosen); DrawNews(); };
+                newsChips.Children.Add(b);
+            };
+            chip("All", null);
+            foreach (var id in chosen) chip(News.Feeds[id][0], id);
+        }
+
+        void DrawNews()
+        {
+            var shown = newsItems.Where(i => newsFilter == null || i.SourceId == newsFilter).ToList();
+            if (shown.Count == 0) { Status("Couldn't load the news. Check your connection."); return; }
+            newsList.Children.Clear();
+            foreach (var it in shown) newsList.Children.Add(NewsCard(it));
         }
 
         FrameworkElement NewsCard(NewsItem it)
         {
-            var b = new Btn("CARD", "SHADE", 18) { Margin = new Thickness(0, 0, 0, 10), MinHeight = 96 };
-            var g = new Grid { Margin = new Thickness(16, 12, 12, 12) };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var src = Ui.Txt(it.Source + (it.Time == DateTime.MinValue ? "" : " · " + News.Ago(it.Time)), 12, "LINK", true);
-            st.Children.Add(src);
-            var title = Ui.Txt(it.Title, 15.5, "INK", true); title.TextWrapping = TextWrapping.Wrap; title.TextTrimming = TextTrimming.None; title.MaxHeight = 62; title.Margin = new Thickness(0, 4, 12, 0);
-            st.Children.Add(title);
-            g.Children.Add(st);
+            var card = new Border { Background = GlassCard, CornerRadius = new CornerRadius(18), Margin = new Thickness(0, 0, 0, 16), Cursor = Cursors.Hand, ClipToBounds = true };
+            var col = new StackPanel();
             if (!string.IsNullOrEmpty(it.Image))
             {
-                try
-                {
-                    var bi = new BitmapImage(); bi.BeginInit(); bi.DecodePixelWidth = 240; bi.UriSource = new Uri(it.Image); bi.EndInit();
-                    var img = new Border { Width = 120, Height = 80, CornerRadius = new CornerRadius(12), Background = new ImageBrush(bi) { Stretch = Stretch.UniformToFill }, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
-                    Grid.SetColumn(img, 1); g.Children.Add(img);
-                }
-                catch { }
+                var img = new Image { Stretch = Stretch.UniformToFill };
+                try { var bi = new BitmapImage(); bi.BeginInit(); bi.DecodePixelWidth = 700; bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(it.Image); bi.EndInit(); img.Source = bi; } catch { }
+                var frame = new Border { Background = new SolidColorBrush(Color.FromArgb(0x33, 255, 255, 255)), Child = img, ClipToBounds = true };
+                frame.SizeChanged += (s, e) => { frame.Height = e.NewSize.Width * 9 / 16; };
+                frame.Height = 660 * 9 / 16.0 - 24;
+                col.Children.Add(frame);
             }
-            b.Child = g;
+            var body = new StackPanel { Margin = new Thickness(18, 14, 18, 16) };
+            var title = new TextBlock { Text = it.Title, FontSize = 17, FontWeight = FontWeights.Bold, Foreground = GlassText, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 78, FontFamily = Ui.Font };
+            body.Children.Add(title);
+            if (it.Time != DateTime.MinValue) body.Children.Add(new TextBlock { Text = News.Ago(it.Time), FontSize = 13, Foreground = GlassMuted, Margin = new Thickness(0, 6, 0, 0), FontFamily = Ui.Font });
+            body.Children.Add(new TextBlock { Text = News.Feeds.ContainsKey(it.SourceId ?? "") ? News.Feeds[it.SourceId][0] : (it.Source ?? ""), FontSize = 14, Foreground = GlassText, Margin = new Thickness(0, 8, 0, 0), FontFamily = Ui.Font });
+            col.Children.Add(body);
+            card.Child = col;
             var link = it.Link;
-            b.Click += () => NewTab(link);
-            return b;
+            card.MouseLeftButtonUp += (s, e) => Navigate(link);
+            return card;
         }
     }
 }

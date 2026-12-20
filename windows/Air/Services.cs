@@ -70,7 +70,7 @@ namespace Air
         public void Clear() { Items.RemoveAll(i => i.State != "going"); if (Changed != null) Changed(); }
     }
 
-    public class NewsItem { public string Title, Link, Image, Source; public DateTime Time; }
+    public class NewsItem { public string Title, Link, Image, Source, SourceId; public DateTime Time; }
 
     // The same channels' own public feeds as Air for Android.
     public static class News
@@ -97,6 +97,7 @@ namespace Air
         static string cacheKey = "";
         static DateTime cacheAt = DateTime.MinValue;
         public static DateTime At { get { return cacheAt; } }
+        public static bool IsStale { get { return cache.Count > 0 && (DateTime.UtcNow - cacheAt).TotalMinutes > 3; } }
 
         static string Clean(string s)
         {
@@ -132,7 +133,7 @@ namespace Air
                 }
                 if (img.Contains("1x1") || img.Contains("pixel") || !img.StartsWith("http")) img = "";
                 link = link.Replace("http://", "https://"); img = img.Replace("http://", "https://");
-                if (title.Length > 0 && link.StartsWith("https://")) list.Add(new NewsItem { Title = title, Link = link, Image = img, Time = t, Source = Feeds[id][0] });
+                if (title.Length > 0 && link.StartsWith("https://")) list.Add(new NewsItem { Title = title, Link = link, Image = img, Time = t, Source = Feeds[id][0], SourceId = id });
             }
             return list;
         }
@@ -158,10 +159,11 @@ namespace Air
         public static string Ago(DateTime t)
         {
             if (t == DateTime.MinValue) return "";
-            var m = Math.Max(1, (int)(DateTime.Now - t.ToLocalTime()).TotalMinutes);
-            if (m < 60) return m + " min ago";
-            if (m < 1440) return (m / 60) + " h ago";
-            return (m / 1440) + " d ago";
+            long m = (long)(DateTime.Now - t.ToLocalTime()).TotalMinutes;
+            if (m < 1) return "just now";
+            if (m < 60) return m == 1 ? "1 minute ago" : m + " minutes ago";
+            if (m < 60 * 24) return m < 120 ? "1 hour ago" : (m / 60) + " hours ago";
+            return (m / (60 * 24)) + " days ago";
         }
     }
 
