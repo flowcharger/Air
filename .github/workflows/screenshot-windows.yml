@@ -1,0 +1,29 @@
+name: Windows screenshots
+on:
+  workflow_dispatch:
+jobs:
+  shot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "8.0.x" }
+      - name: Build
+        shell: pwsh
+        working-directory: windows
+        run: dotnet publish Air/Air.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Run and capture
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $appdata = "$env:APPDATA\Air"; New-Item -ItemType Directory -Force $appdata | Out-Null
+          '{"S":{"Language":"en","Theme":"dark"}}' | Set-Content "$appdata\air-data.json"
+          $p = Start-Process windows\publish\Air.exe -PassThru
+          Start-Sleep 12
+          function Shot($n){ $b=[System.Windows.Forms.SystemInformation]::VirtualScreen; $bmp=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $bmp.Save("shots\$n.png"); }
+          Shot "1-start-dark"
+          $p.Refresh(); "alive: $(-not $p.HasExited)" | Out-File shots\log.txt
+          Get-Content "$env:APPDATA\Air\crash.log" -ErrorAction SilentlyContinue | Out-File -Append shots\log.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }
