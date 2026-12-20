@@ -45,7 +45,9 @@ namespace Air
         {
             firstUrl = first;
             Title = "Air";
-            Width = 1360; Height = 860; MinWidth = 640; MinHeight = 420;
+            var wa = SystemParameters.WorkArea;
+            Width = Math.Min(1360, wa.Width); Height = Math.Min(860, wa.Height); Left = wa.Left + (wa.Width - Width) / 2; Top = wa.Top + (wa.Height - Height) / 2;
+            MinWidth = 640; MinHeight = 420;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.CanResize;
             FontFamily = Ui.Font;
@@ -645,6 +647,34 @@ namespace Air
             ApplyBookmarkBar();
             if (string.IsNullOrEmpty(Store.D.S.Language)) { ShowLanguagePicker(() => { Store.D.S.Language = langChoice; Store.Save(); Begin(); }); return; }
             Begin();
+            Demo();
+        }
+
+        // Screenshot driver for CI: AIR_DEMO=1 steps through screens every 6 seconds.
+        void Demo()
+        {
+            if (Environment.GetEnvironmentVariable("AIR_DEMO") != "1") return;
+            int step = 0;
+            var tm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            tm.Tick += (s, e) =>
+            {
+                step++;
+                try
+                {
+                    switch (step)
+                    {
+                        case 1: ShowMenu(); break;
+                        case 2: CloseMenus(); Navigate("https://example.com"); break;
+                        case 3: ShowSitePanel(); break;
+                        case 4: CloseMenus(); ShowOverview(); break;
+                        case 5: HideOverview(); OpenSheet("settings"); break;
+                        case 6: CloseSheet(); Store.D.S.Theme = "light"; Program.ApplyTheme(); RebuildStrip(); RenderHome(); GoHome(); break;
+                        case 7: tm.Stop(); break;
+                    }
+                }
+                catch { }
+            };
+            tm.Start();
         }
 
         void Begin()
