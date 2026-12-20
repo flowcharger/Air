@@ -62,7 +62,7 @@ namespace Air
             var div = new Border { Width = 1 }; div.SetResourceReference(Border.BackgroundProperty, "LINE");
             Grid.SetColumn(div, 1); g.Children.Add(div);
 
-            settingsCol = new StackPanel { Width = 760, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 40) };
+            settingsCol = new StackPanel { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 40) };
             var wrapper = new Grid { Margin = new Thickness(24, 0, 24, 0) };
             wrapper.Children.Add(settingsCol);
             settingsScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = wrapper };

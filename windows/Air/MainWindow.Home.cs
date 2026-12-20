@@ -89,7 +89,7 @@ namespace Air
             if (!Store.D.S.NewsOn || priv) return;
 
             // CappedFrame(660) centred, column padding 16,8,16,40
-            var column = new StackPanel { Width = 660, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 8, 16, 40) };
+            var column = new StackPanel { MaxWidth = 660, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(16, 8, 16, 40) };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 8, 18, 8) };
             head.Children.Add(new Border { Width = 3, Height = 30, CornerRadius = new CornerRadius(2), Background = GlassText, Margin = new Thickness(0, 0, 10, 0) });
             var nt = new TextBlock { Text = "NEWS", FontSize = 28, FontWeight = FontWeights.Bold, Foreground = GlassText, FontFamily = Ui.Font, Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.6, Color = Colors.Black } };

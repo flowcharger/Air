@@ -49,7 +49,7 @@ namespace Air
             sheetLayer.Children.Add(head);
             var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             Grid.SetRow(sv, 1);
-            sheetBody = new StackPanel { Width = 760, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 40) };
+            sheetBody = new StackPanel { MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 0, 16, 40) };
             sv.Content = sheetBody;
             sheetScroll = sv;
             sheetLayer.Children.Add(sv);
