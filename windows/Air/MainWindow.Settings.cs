@@ -300,7 +300,7 @@ namespace Air
             };
             if (key == "light") prev.Child = mini(0xF4F2E9, 0xFFFFFF);
             else if (key == "dark") prev.Child = mini(0x101412, 0x343B38);
-            else { var h = new UniformGrid { Columns = 2 }; h.Children.Add(mini(0xF4F2E9, 0xFFFFFF)); h.Children.Add(mini(0x101412, 0x343B38)); prev.Child = h; }
+            else { var h = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 }; h.Children.Add(mini(0xF4F2E9, 0xFFFFFF)); h.Children.Add(mini(0x101412, 0x343B38)); prev.Child = h; }
             ring.Child = prev; sp.Children.Add(ring);
             var lab = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
             var rm = RadioMark(on); rm.Width = 20; rm.Height = 20; rm.Margin = new Thickness(0, 0, 8, 0); lab.Children.Add(rm);
