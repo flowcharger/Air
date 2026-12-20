@@ -128,81 +128,238 @@ namespace Air
             catch (Exception e) { Toast("Couldn't clear: " + e.Message); }
         }
 
-        // ---------- gear: site panel ----------
+        // ---------- gear: site panel (ported from SitePanel.kt) ----------
+        string siteKey = "main";
+
         void ShowSitePanel()
         {
             var t = active;
             if (siteCard != null && siteCard.IsOpen) { siteCard.Close(); return; }
             CloseMenus();
-            if (t == null || t.Home || !Ui.IsWeb(t.Url)) { Toast("Open a website first"); return; }
+            if (t == null || t.Home || !Ui.IsWeb(t.Url)) { Toast("Open a website to see its status"); return; }
             siteHost = t.PageHost.Length > 0 ? t.PageHost : Ui.HostOf(t.Url);
-            siteChanged = false;
-            siteCard = new PopCard(360);
-            siteCard.Closed += () => { if (siteChanged && active != null && active.Ready) { siteChanged = false; active.RefreshScript(); active.Wv.CoreWebView2.Reload(); } };
-            SiteMain();
+            siteChanged = false; siteKey = "main";
+            siteCard = new PopCard(364);
+            siteCard.Card.CornerRadius = new CornerRadius(14);
+            siteCard.Card.Padding = new Thickness(0);
+            siteCard.Card.ClipToBounds = true;
+            siteCard.Closed += () =>
+            {
+                btnGear.Background = Brushes.Transparent;
+                if (siteChanged && active != null && active.Ready) { siteChanged = false; active.RefreshScript(); active.Wv.CoreWebView2.Reload(); }
+            };
+            RenderSitePage();
+            btnGear.SetResourceReference(Border.BackgroundProperty, "SHADE");
             siteCard.ShowBelowLeft(btnGear);
         }
 
-        void SiteMain()
-        {
-            var t = active; var host = siteHost; var cfg = Store.Site(host);
-            var p = new StackPanel();
-            var head = new StackPanel { Margin = new Thickness(14, 8, 14, 8) };
-            head.Children.Add(Ui.Txt(host, 17, "INK", true));
-            bool secure = t.Url.StartsWith("https://");
-            var sec = Ui.Txt(secure ? "Connection is secure" : "Connection is not secure", 12.5, secure ? "MUTED" : "DANGER");
-            head.Children.Add(sec);
-            p.Children.Add(head);
+        void SiteGo(string key) { siteKey = key; RenderSitePage(); }
 
-            var air = new AirSwitch(cfg.Ads != 2);
-            air.Toggled += on => { Store.SetSite(host, "ads", on ? 0 : 2); siteChanged = true; };
-            p.Children.Add(W.Row("shield", "Air Block", t.Blocked + " blocked on this page", air, () => air.Flip()));
-            var js = new AirSwitch(cfg.Js != 2);
-            js.Toggled += on => { Store.SetSite(host, "js", on ? 0 : 2); siteChanged = true; };
-            p.Children.Add(W.Row("code", "JavaScript", null, js, () => js.Flip()));
-            var pop = new AirSwitch((Store.Site(host).Pop == 2) || (Store.Site(host).Pop == 0 && Store.D.S.BlockPopups));
-            pop.Toggled += on => { Store.SetSite(host, "pop", on ? 2 : 1); siteChanged = true; };
-            p.Children.Add(W.Row("shield", "Block pop-ups and redirects", null, pop, () => pop.Flip()));
-            p.Children.Add(W.Sep());
-            p.Children.Add(W.Row("key", "Permissions", "Location, camera, microphone, notifications", null, () => SitePerms(), 60, true));
-            p.Children.Add(W.Sep());
-            p.Children.Add(W.Item("trash", "Shred site data", async () =>
-            {
-                siteCard.Close();
-                try { if (t.Ready) { await t.Wv.CoreWebView2.CallDevToolsProtocolMethodAsync("Storage.clearDataForOrigin", "{\"origin\":\"" + new Uri(t.Url).GetLeftPart(UriPartial.Authority) + "\",\"storageTypes\":\"all\"}"); t.Wv.CoreWebView2.Reload(); Toast("Cleared data for " + host); } } catch { Toast("Couldn't clear site data"); }
-            }));
-            p.Children.Add(W.Item("reload", "Reset settings for this site", () => { Store.ResetSite(host); siteChanged = true; siteCard.Close(); Toast("Site settings reset"); }));
-            siteCard.SetContent(p);
+        void RenderSitePage()
+        {
+            var col = new StackPanel { Margin = new Thickness(4, 4, 4, 6) };
+            var t = active; var host = siteHost;
+            if (t == null) return;
+            if (siteKey == "shields") SiteShields(col, t, host);
+            else if (siteKey == "perms") SitePermsPage(col, host);
+            else if (siteKey.StartsWith("perm:")) SitePerm(col, siteKey.Substring(5), host);
+            else SiteMain(col, t, host);
+            var sv = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, MaxHeight = Math.Max(300, ActualHeight - 190), Content = col };
+            siteCard.SetContent(sv);
         }
 
-        void SitePerms()
+        Border SiteDivider(double left)
         {
-            var host = siteHost;
-            var p = new StackPanel();
-            var back = W.Row("back", "Permissions", null, null, () => SiteMain(), 52);
-            p.Children.Add(back);
-            string[][] keys = { new[] { "loc", "Location", "globe" }, new[] { "cam", "Camera", "camera" }, new[] { "mic", "Microphone", "mic" }, new[] { "notif", "Notifications", "bell" } };
-            foreach (var k in keys)
+            var d = new Border { Height = 0.5, Margin = new Thickness(left, 0, 0, 0) };
+            d.Background = new SolidColorBrush(C.Dark ? Color.FromArgb(0x33, 255, 255, 255) : Color.FromArgb(0x26, 0, 0, 0));
+            return d;
+        }
+
+        Btn SiteRow(string icon, string title, string sub, FrameworkElement trailing, string goKey, Action click = null)
+        {
+            var r = new Btn(null, "HOVER", 0) { MinHeight = 62 };
+            var g = new Grid { Margin = new Thickness(16, 8, 14, 8) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var chip = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+            chip.SetResourceReference(Border.BackgroundProperty, "SOFT");
+            var ic = Ui.Icon(icon, 20); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center;
+            chip.Child = ic; g.Children.Add(chip);
+            var st = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            st.Children.Add(Ui.Txt(title, 15.5));
+            if (sub != null) { var sb = Ui.Txt(sub, 12.5, "MUTED"); sb.TextWrapping = TextWrapping.Wrap; sb.TextTrimming = TextTrimming.None; st.Children.Add(sb); }
+            Grid.SetColumn(st, 1); g.Children.Add(st);
+            FrameworkElement end = trailing;
+            if (end == null && goKey != null) end = Ui.Txt("\u203A", 22, "MUTED");
+            if (end != null) { end.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(end, 2); g.Children.Add(end); }
+            r.Child = g;
+            if (goKey != null) r.Click += () => SiteGo(goKey);
+            else if (click != null) r.Click += click;
+            return r;
+        }
+
+        AirSwitch SiteSwitch(bool on, Action<bool> change)
+        {
+            var sw = new AirSwitch(on);
+            sw.Toggled += v => { var tm = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(190) }; tm.Tick += (s, e) => { tm.Stop(); change(v); }; tm.Start(); };
+            return sw;
+        }
+
+        void SiteInfo(StackPanel col, string title, string body)
+        {
+            var b = new StackPanel { Margin = new Thickness(20, 12, 18, 6) };
+            if (title.Length > 0) b.Children.Add(Ui.Txt(title, 15.5, "INK", true));
+            var t = Ui.Txt(body, 13.5, "MUTED"); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.Margin = new Thickness(0, title.Length == 0 ? 0 : 3, 0, 0);
+            b.Children.Add(t);
+            col.Children.Add(b);
+        }
+
+        void SiteSub(StackPanel col, string title, string back)
+        {
+            var h = new Grid { Margin = new Thickness(4, 6, 16, 6) };
+            h.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            h.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var b = Btn.Icon("back", 44, 44, 22, 22); b.Click += () => SiteGo(back);
+            h.Children.Add(b);
+            var t = Ui.Txt(title, 18, "INK", true); t.Margin = new Thickness(6, 0, 0, 0); t.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(t, 1); h.Children.Add(t);
+            col.Children.Add(h);
+            col.Children.Add(SiteDivider(0));
+        }
+
+        Btn OptionRow(string label, bool on, Action pick)
+        {
+            var r = new Btn(null, "HOVER", 8) { MinHeight = 44 };
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 0) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var t = Ui.Txt(label, 15, "INK", on); t.VerticalAlignment = VerticalAlignment.Center; t.Margin = new Thickness(66, 0, 0, 0); g.Children.Add(t);
+            if (on) { var c = Ui.Icon("check", 18); c.Margin = new Thickness(0, 0, 14, 0); c.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(c, 1); g.Children.Add(c); }
+            r.Child = g; r.Click += pick;
+            return r;
+        }
+
+        void SiteMain(StackPanel col, Tab t, string host)
+        {
+            var S = Store.D.S; var cfg = Store.Site(host);
+            bool secure = t.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+            bool shieldsUp = S.AdBlock && cfg.Ads != 2;
+            string name = host.StartsWith("www.") ? host.Substring(4) : host; if (name.Length == 0) name = t.Url;
+            var head = new Grid { Margin = new Thickness(16, 14, 6, 10) };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var badgeC = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Margin = new Thickness(0, 0, 12, 0) };
+            badgeC.SetResourceReference(Border.BackgroundProperty, "SOFT");
+            var lt = Ui.Txt(name.Substring(0, 1).ToUpperInvariant(), 18, "INK", true); lt.HorizontalAlignment = HorizontalAlignment.Center; lt.VerticalAlignment = VerticalAlignment.Center;
+            badgeC.Child = lt; head.Children.Add(badgeC);
+            var ts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            ts.Children.Add(Ui.Txt(name, 17, "INK", true));
+            var state = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+            var lk = Ui.Icon("lock", 13); lk.Opacity = 0.8; lk.Margin = new Thickness(0, 0, 5, 0); lk.VerticalAlignment = VerticalAlignment.Center; state.Children.Add(lk);
+            var st = Ui.Txt(secure ? "Secure connection" : "Not secure", 12.5, secure ? "MUTED" : "DANGER"); state.Children.Add(st);
+            ts.Children.Add(state);
+            Grid.SetColumn(ts, 1); head.Children.Add(ts);
+            var x = Btn.Icon("close", 44, 44, 20, 22); x.Click += () => siteCard.Close(); Grid.SetColumn(x, 2); head.Children.Add(x);
+            col.Children.Add(head);
+
+            int total = t.Blocked;
+            var air = SiteSwitch(shieldsUp, on =>
             {
-                var key = k[0];
-                var row = new StackPanel { Margin = new Thickness(6, 4, 6, 4) };
-                var h = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 4, 0, 6) };
-                var ic = Ui.Icon(k[2], 20); ic.Margin = new Thickness(0, 0, 12, 0); h.Children.Add(ic); h.Children.Add(Ui.Txt(k[1], 15, "INK", true));
-                row.Children.Add(h);
-                var pills = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 4) };
-                string[] names = { "Ask", "Allow", "Block" };
-                Action paint = null;
-                paint = () =>
-                {
-                    pills.Children.Clear();
-                    int cur = Store.Site(host).Get(key);
-                    for (int i = 0; i < 3; i++) { int v = i; pills.Children.Add(W.Pill(names[i], cur == v, () => { Store.SetSite(host, key, v); siteChanged = true; paint(); })); }
-                };
-                paint();
-                row.Children.Add(pills);
-                p.Children.Add(row);
+                if (on && !S.AdBlock) { S.AdBlock = true; Store.Save(); }
+                Store.SetSite(host, "ads", on ? 0 : 2);
+                siteChanged = true; RenderSitePage();
+            });
+            var wrap = new Border { Padding = new Thickness(12, 4, 12, 8), Child = SiteRow("shield", "Air Block", shieldsUp ? total + " ads and trackers blocked on this page" : "Off for this site", air, "shields") };
+            col.Children.Add(wrap);
+            col.Children.Add(SiteDivider(66));
+            bool js = cfg.Js != 2;
+            col.Children.Add(SiteRow("code", "JavaScript", js ? "Allowed" : "Blocked on this site", SiteSwitch(js, on => { Store.SetSite(host, "js", on ? 0 : 2); siteChanged = true; RenderSitePage(); }), null));
+            col.Children.Add(SiteDivider(66));
+            col.Children.Add(SiteRow("tune", "Permissions", PermSummary(host), null, "perms"));
+            col.Children.Add(SiteDivider(66));
+            col.Children.Add(SiteRow("trash", "Shred site data", "Cookies, storage and cache for this site", null, null, () => Shred(t, host)));
+            col.Children.Add(SiteDivider(66));
+            var foot = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 4, 12, 2) };
+            if (!Store.Site(host).IsEmpty)
+            {
+                var reset = Ui.Txt("Reset for this site", 14.5, "LINK", true); reset.Margin = new Thickness(0, 10, 16, 10); reset.Cursor = Cursors.Hand;
+                reset.MouseLeftButtonUp += (s, e) => { Store.ResetSite(host); siteChanged = true; RenderSitePage(); };
+                foot.Children.Add(reset);
             }
-            siteCard.SetContent(p);
+            var more = Ui.Txt("Privacy settings", 14.5, "LINK", true); more.Margin = new Thickness(0, 10, 0, 10); more.Cursor = Cursors.Hand;
+            more.MouseLeftButtonUp += (s, e) => { siteCard.Close(); OpenSheet("settings"); };
+            foot.Children.Add(more);
+            col.Children.Add(foot);
+        }
+
+        static readonly string[] AskWords = { "Ask", "Allow", "Block" };
+
+        string PermSummary(string host)
+        {
+            var c = Store.Site(host); var parts = new List<string>();
+            if (c.Loc != 0) parts.Add("Location " + AskWords[Math.Min(2, c.Loc)].ToLowerInvariant());
+            if (c.Cam != 0) parts.Add("Camera " + AskWords[Math.Min(2, c.Cam)].ToLowerInvariant());
+            if (c.Mic != 0) parts.Add("Microphone " + AskWords[Math.Min(2, c.Mic)].ToLowerInvariant());
+            if (c.Notif != 0) parts.Add("Notifications " + AskWords[Math.Min(2, c.Notif)].ToLowerInvariant());
+            if (c.Pop != 0) parts.Add("Pop-ups " + AskWords[Math.Min(2, c.Pop)].ToLowerInvariant());
+            return parts.Count == 0 ? "Location, camera, microphone, notifications and more" : string.Join("  \u00B7  ", parts);
+        }
+
+        void SiteShields(StackPanel col, Tab t, string host)
+        {
+            SiteSub(col, "Air Block", "main");
+            SiteInfo(col, t.Blocked + " blocked on this page", "Requests to known ad and tracker servers were stopped before they loaded.");
+            var l = new Label0();
+            var lbl = Ui.Txt("Blocking strength", 13, "MUTED", true); lbl.Margin = new Thickness(20, 10, 16, 2); col.Children.Add(lbl);
+            string[] names = { "Light", "Standard", "Strong", "Aggressive" };
+            int lvl = Math.Max(0, Math.Min(3, Store.D.S.AdLevel));
+            for (int i = 0; i < 4; i++) { int v = i; col.Children.Add(OptionRow(names[i] + (i == 1 ? "  (recommended)" : ""), i == lvl, () => { Store.D.S.AdLevel = v; Store.Save(); siteChanged = true; RenderSitePage(); })); }
+        }
+
+        class Label0 { }
+
+        static readonly string[][] PermList = {
+            new[] { "loc", "Location", "pin" }, new[] { "cam", "Camera", "camera" }, new[] { "mic", "Microphone", "mic" },
+            new[] { "notif", "Notifications", "bell" }, new[] { "pop", "Pop-ups and redirects", "desktop" } };
+
+        void SitePermsPage(StackPanel col, string host)
+        {
+            SiteSub(col, "Permissions", "main");
+            foreach (var p in PermList)
+            {
+                var key = p[0]; int v = Math.Min(2, Store.Site(host).Get(key));
+                string[] words = key == "pop" ? new[] { "Default", "Allow", "Block" } : AskWords;
+                var tune = Btn.Icon("tune", 40, 40, 22, 20);
+                col.Children.Add(SiteRow(p[2], p[1], v == 0 ? words[0] + " (default)" : words[v], tune, "perm:" + key));
+            }
+            SiteInfo(col, "", "Your choice is remembered for this site only. The page reloads when you close this panel so a change takes effect.");
+        }
+
+        void SitePerm(StackPanel col, string key, string host)
+        {
+            var p = PermList.First(x => x[0] == key);
+            SiteSub(col, p[1], "perms");
+            string[] labels = key == "pop" ? new[] { "Follow my Settings", "Allow", "Block" } : new[] { "Ask every time", "Allow", "Block" };
+            int now = Math.Min(2, Store.Site(host).Get(key));
+            for (int i = 0; i < 3; i++) { int v = i; col.Children.Add(OptionRow(labels[i], now == i, () => { Store.SetSite(host, key, v); siteChanged = true; RenderSitePage(); })); }
+            SiteInfo(col, "", "Ask means the site has to ask you each time.");
+        }
+
+        async void Shred(Tab t, string host)
+        {
+            string name = host.StartsWith("www.") ? host.Substring(4) : host;
+            if (name.Length == 0) return;
+            if (MessageBox.Show(this, "Cookies, local storage, cached files and your permission choices for this site are deleted. You'll be signed out of it.", "Shred data for " + name + "?", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+            siteCard.Close();
+            try
+            {
+                if (t.Ready) await t.Wv.CoreWebView2.CallDevToolsProtocolMethodAsync("Storage.clearDataForOrigin", "{\"origin\":\"" + new Uri(t.Url).GetLeftPart(UriPartial.Authority) + "\",\"storageTypes\":\"all\"}");
+                Store.ResetSite(host);
+                Toast("Shredded data for " + name);
+                if (t.Ready) t.Wv.CoreWebView2.Reload();
+            }
+            catch { Toast("Couldn't shred the data"); }
         }
     }
 }
