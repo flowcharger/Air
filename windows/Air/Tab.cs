@@ -249,6 +249,13 @@ window.addEventListener('keydown',T,true);})();";
             catch { }
         }
 
+        public void SetDesktop(bool on)
+        {
+            if (!Ready) return;
+            var ua = on ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36" : "";
+            try { Wv.CoreWebView2.Settings.UserAgent = ua.Length == 0 ? Wv.CoreWebView2.Settings.UserAgent : ua; Wv.CoreWebView2.Reload(); } catch { }
+        }
+
         public void SetZoom(double z)
         {
             Zoom = Math.Max(0.25, Math.Min(5, z));

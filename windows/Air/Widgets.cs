@@ -110,7 +110,7 @@ namespace Air
                 c.Measure(new Size(double.PositiveInfinity, avail.Height));
                 fixedW += c.DesiredSize.Width;
             }
-            double each = tabs == 0 ? 0 : Math.Max(56, Math.Min(240, (avail.Width - fixedW) / tabs));
+            double each = tabs == 0 ? 0 : Math.Max(150, Math.Min(320, (avail.Width - fixedW) / tabs));
             double used = fixedW;
             foreach (UIElement c in InternalChildren)
                 if (GetKind(c) == 0) { c.Measure(new Size(each, avail.Height)); used += each; }

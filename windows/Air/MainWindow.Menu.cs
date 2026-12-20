@@ -11,6 +11,7 @@ namespace Air
     public partial class MainWindow
     {
         PopCard siteCard;
+        bool desktopMode;
         bool siteChanged;
         string siteHost = "";
 
@@ -19,13 +20,13 @@ namespace Air
         {
             if (menuCard != null && menuCard.IsOpen) { menuCard.Close(); return; }
             CloseMenus();
-            menuCard = new PopCard(340);
+            menuCard = new PopCard(330);
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = Math.Max(300, ActualHeight - 120) };
             var p = new StackPanel();
             var tiles = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-            string[][] tl = { new[] { "newtab", "New tab" }, new[] { "eye_off", "InPrivate" }, new[] { "bookmark", "Bookmarks" }, new[] { "history", "History" } };
+            string[][] tl = { new[] { "newtab", "New tab" }, new[] { "eye_off", "Private" }, new[] { "bookmark", "Bookmarks" }, new[] { "history", "History" } };
             Action[] acts = {
-                () => NewTab(""), () => { SetMode(true); }, () => OpenSheet("bookmarks"), () => OpenSheet("history") };
+                () => NewTab(""), () => NewTab("", true), () => OpenSheet("bookmarks"), () => OpenSheet("history") };
             for (int i = 0; i < 4; i++)
             {
                 tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -42,45 +43,47 @@ namespace Air
             Action<string, string, Action> item = (ic, text, act) => p.Children.Add(W.Item(ic, text, () => { menuCard.Close(); act(); }));
             var t0 = active;
             bool page = t0 != null && !t0.Home && Ui.IsWeb(t0.Url);
-            if (!priv) item("group", "New tab group", () => { if (active != null) NewGroupWith(active); });
-            item("copy", "Duplicate tab", () => { if (active != null) NewTab(active.Url, active.Priv, active, true, active.GroupId); });
-            item("close", "Close other tabs", () => { var keep = active; foreach (var o in Visible.Where(x => x != keep).ToList()) CloseTab(o, true); if (keep != null) Activate(keep); });
+            item("group", t0 != null && t0.GroupId != "" ? "Tab group..." : "Add tab to group...", () => { if (active != null && !active.Priv) NewGroupWith(active); else Toast("Open a normal tab first"); });
+            item("copy", "Duplicate tab", () => { if (active != null && !active.Home && Ui.IsWeb(active.Url)) NewTab(active.Url, active.Priv, active, true, active.GroupId); else Toast("Open a page first"); });
+            item("close", "Close other tabs", () =>
+            {
+                var keep = active; var others = Visible.Where(x => x != keep).ToList();
+                foreach (var o in others) CloseTab(o, true);
+                if (keep != null) Activate(keep);
+                Toast(others.Count == 0 ? "No other tabs" : "Closed " + others.Count + " tabs");
+            });
             p.Children.Add(W.Sep());
             item("download", "Downloads", () => OpenSheet("downloads"));
             item("recent", "Recent tabs", () => OpenSheet("recent"));
             item("trash", "Clear browsing data", () => ClearData());
-            item("newtab", "Reopen closed tab", () => ReopenClosed());
+            if (closed.Count > 0) item("newtab", "Reopen closed tab", () => ReopenClosed());
             p.Children.Add(W.Sep());
-            if (page)
-            {
-                item("star", "Bookmark this page", () => ToggleBookmark());
-                item("image", "Screenshot", () => Screenshot());
-                item("file", "Save as PDF", () => SavePdf());
-                item("globe", "Translate page", () => Navigate("https://translate.google.com/translate?sl=auto&tl=" + (Store.D.S.Language.Length >= 2 ? Store.D.S.Language : "en") + "&u=" + Uri.EscapeDataString(active.Url)));
-                item("search", "Find in page", () => OpenFind());
-                item("copy", "Copy link", () => { try { Clipboard.SetText(active.Url); Toast("Link copied"); } catch { } });
-                item("code", "Developer tools", () => RunShortcut("devtools"));
-                p.Children.Add(W.Sep());
-            }
-            item("desktop", fullscreen ? "Exit full screen" : "Full screen", () => SetFullscreen(!fullscreen));
+            bool saved = t0 != null && Store.D.Bookmarks.Any(x => x.Url == t0.Url);
+            item("bookmark", saved ? "Remove bookmark" : "Bookmark page", () => ToggleBookmark());
+            item("camera", "Save screenshot", () => Screenshot());
+            item("file", "Save as PDF", () => SavePdf());
+            if (page) item("globe", "Translate page", () => Navigate("https://translate.google.com/translate?sl=auto&tl=" + (Store.D.S.Language.Length >= 2 ? Store.D.S.Language : "en") + "&u=" + Uri.EscapeDataString(active.Url)));
+            item("search", "Find in page", () => OpenFind());
+            item("copy", "Copy link", () => { if (page) { try { Clipboard.SetText(active.Url); Toast("Link copied"); } catch { } } else Toast("Open a page first"); });
+            item("share", "Share page", () => { if (page) { try { Clipboard.SetText(active.Url); Toast("Link copied to share"); } catch { } } else Toast("Open a page first"); });
 
             // zoom row
-            var zr = new Grid { Margin = new Thickness(14, 4, 8, 4), Height = 44 };
+            var zr = new Grid { Margin = new Thickness(14, 0, 4, 0), Height = 48 };
             zr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             zr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             zr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var zi = Ui.Icon("zoom", 22); zi.Margin = new Thickness(0, 0, 16, 0); zi.VerticalAlignment = VerticalAlignment.Center; zr.Children.Add(zi);
-            var zt = Ui.Txt("Zoom " + Math.Round((t0 == null ? 1 : t0.Zoom) * 100) + "%", 15); zt.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(zt, 1); zr.Children.Add(zt);
-            var zb = new StackPanel { Orientation = Orientation.Horizontal }; Grid.SetColumn(zb, 2);
-            var zm = Btn.Icon("close", 34, 34, 1, 17); var zp = Btn.Icon("plus", 34, 34, 18, 17);
-            zm.SetIcon("back", 16); zm.RenderTransformOrigin = new Point(0.5, 0.5); zm.RenderTransform = new RotateTransform(-90);
-            zp.SetIcon("plus", 18);
-            zm.Click += () => { if (active != null) { StepZoom(active, -1); zt.Text = "Zoom " + Math.Round(active.Zoom * 100) + "%"; SyncChrome(); } };
-            zp.Click += () => { if (active != null) { StepZoom(active, 1); zt.Text = "Zoom " + Math.Round(active.Zoom * 100) + "%"; SyncChrome(); } };
-            zb.Children.Add(zm); zb.Children.Add(zp); zr.Children.Add(zb);
+            var zl = Ui.Txt("Zoom", 15.5); zl.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(zl, 1); zr.Children.Add(zl);
+            var zb = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(zb, 2);
+            var zt = Ui.Txt(Math.Round((t0 == null ? 1 : t0.Zoom) * 100) + "%", 13); zt.Width = 46; zt.TextAlignment = TextAlignment.Center; zt.VerticalAlignment = VerticalAlignment.Center;
+            Func<string, Btn> step = lab => { var sb = new Btn("SOFT", "SHADE", 16) { Width = 34, Height = 34 }; var tx = Ui.Txt(lab, 20, "INK", true); tx.HorizontalAlignment = HorizontalAlignment.Center; tx.VerticalAlignment = VerticalAlignment.Center; sb.Child = tx; return sb; };
+            var zm = step("\u2212"); var zp = step("+");
+            zm.Click += () => { if (active != null) { active.SetZoom(Math.Max(0.25, Math.Round(active.Zoom * 10 - 1) / 10)); zt.Text = Math.Round(active.Zoom * 100) + "%"; SyncChrome(); } };
+            zp.Click += () => { if (active != null) { active.SetZoom(Math.Min(5, Math.Round(active.Zoom * 10 + 1) / 10)); zt.Text = Math.Round(active.Zoom * 100) + "%"; SyncChrome(); } };
+            zb.Children.Add(zm); zb.Children.Add(zt); zb.Children.Add(zp); zr.Children.Add(zb);
             p.Children.Add(zr);
             p.Children.Add(W.Sep());
-            item("gear", "Settings", () => OpenSheet("settings"));
+            item("tune", "Settings", () => OpenSheet("settings"));
             scroll.Content = p;
             menuCard.SetContent(scroll);
             menuCard.ShowBelowRight(btnMenu);

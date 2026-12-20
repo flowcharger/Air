@@ -76,7 +76,7 @@ namespace Air
             var b = new Border { Height = 38, VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(12, 12, 0, 0), Margin = new Thickness(1, 0, 1, 0), Cursor = Cursors.Arrow };
             if (on) b.SetResourceReference(Border.BackgroundProperty, "BAR"); else b.Background = Brushes.Transparent;
             TabPanel.SetKind(b, 0);
-            var grid = new Grid { Margin = new Thickness(12, 0, 6, 0) };
+            var grid = new Grid { Margin = new Thickness(16, 0, 8, 0) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -84,8 +84,9 @@ namespace Air
             FrameworkElement fav;
             if (t.Loading) { fav = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(C.Col("LINK")), Opacity = 0.7 }; }
             else if (t.Fav != null && !t.Home) fav = new Image { Source = t.Fav, Width = 16, Height = 16 };
+            else if (t.Priv) { var pl = Ui.Txt("P", 12, "INK", true); pl.HorizontalAlignment = HorizontalAlignment.Center; fav = pl; }
             else fav = LogoImg(18);
-            fav.Margin = new Thickness(0, 0, 9, 0); fav.VerticalAlignment = VerticalAlignment.Center;
+            fav.Margin = new Thickness(0, 0, 8, 0); fav.Width = double.NaN; fav.VerticalAlignment = VerticalAlignment.Center;
             grid.Children.Add(fav);
             var title = Ui.Txt(t.Label, 13, on ? "INK" : "MUTED", on);
             title.VerticalAlignment = VerticalAlignment.Center;

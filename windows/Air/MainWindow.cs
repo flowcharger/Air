@@ -180,7 +180,7 @@ namespace Air
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            btnHome = Btn.Icon("home"); btnBack = Btn.Icon("back"); btnFwd = Btn.Icon("forward"); btnReload = Btn.Icon("reload");
+            btnHome = Btn.Icon("home", 38, 40, 25, 20); btnBack = Btn.Icon("back", 38, 40, 25, 20); btnFwd = Btn.Icon("forward", 38, 40, 25, 20); btnReload = Btn.Icon("reload", 38, 40, 25, 20);
             btnHome.ToolTip = "Home"; btnBack.ToolTip = "Back (Alt+Left)"; btnFwd.ToolTip = "Forward (Alt+Right)"; btnReload.ToolTip = "Reload (Ctrl+R)";
             Btn[] nav = { btnHome, btnBack, btnFwd, btnReload };
             for (int i = 0; i < 4; i++) { Grid.SetColumn(nav[i], i); nav[i].VerticalAlignment = VerticalAlignment.Center; g.Children.Add(nav[i]); }
@@ -197,7 +197,7 @@ namespace Air
             og.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             og.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            btnGear = Btn.Icon("gear", 36, 36, 21, 18);
+            btnGear = Btn.Icon("gear", 36, 36, 22, 18);
             btnGear.ToolTip = "Site settings and permissions";
             btnGear.Click += () => ShowSitePanel();
             btnGear.VerticalAlignment = VerticalAlignment.Center;
@@ -215,10 +215,10 @@ namespace Air
             addrHint = Ui.Txt("Search or URL", 14.5, "MUTED"); addrHint.IsHitTestVisible = false; addrHint.Margin = new Thickness(8, 0, 0, 0);
             Grid.SetColumn(addrHint, 1); og.Children.Add(addrHint);
 
-            btnZoom = Btn.Icon("zoom", 36, 36, 21, 18); btnZoom.Visibility = Visibility.Collapsed;
+            btnZoom = Btn.Icon("zoom", 36, 36, 20, 18); btnZoom.Visibility = Visibility.Collapsed;
             btnZoom.Click += () => { if (active != null) { active.SetZoom(1); SyncChrome(); Toast("Zoom reset"); } };
             Grid.SetColumn(btnZoom, 2); og.Children.Add(btnZoom);
-            btnStar = Btn.Icon("bookmark", 36, 36, 21, 18);
+            btnStar = Btn.Icon("bookmark", 36, 36, 20, 18);
             btnStar.ToolTip = "Bookmark page (Ctrl+D)";
             btnStar.Click += () => ToggleBookmark();
             Grid.SetColumn(btnStar, 3); og.Children.Add(btnStar);
@@ -227,12 +227,12 @@ namespace Air
             g.Children.Add(omni);
 
             counterText = Ui.Txt("1", 12, "INK", true); counterText.HorizontalAlignment = HorizontalAlignment.Center; counterText.VerticalAlignment = VerticalAlignment.Center;
-            var box = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(2), Child = counterText, IsHitTestVisible = false };
+            var box = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(2), Child = counterText, IsHitTestVisible = false };
             box.SetResourceReference(Border.BorderBrushProperty, "INK");
-            btnCounter = new Btn(null, "HOVER", 12) { Width = 40, Height = 40, Child = box, ToolTip = "Tabs" };
+            btnCounter = new Btn(null, "HOVER", 20) { Width = 40, Height = 40, Child = box, ToolTip = "Tabs" };
             btnCounter.Click += () => ShowOverview();
             Grid.SetColumn(btnCounter, 5); g.Children.Add(btnCounter);
-            btnMenu = Btn.Icon("tune"); btnMenu.ToolTip = "Menu";
+            btnMenu = Btn.Icon("tune", 38, 40, 24, 20); btnMenu.ToolTip = "Menu";
             btnMenu.Click += () => ShowMenu();
             Grid.SetColumn(btnMenu, 6); g.Children.Add(btnMenu);
             toolbar.Child = g;
@@ -555,7 +555,7 @@ namespace Air
             settingAddress = false;
             addrHint.Visibility = address.Text.Length == 0 && !address.IsKeyboardFocused ? Visibility.Visible : Visibility.Collapsed;
             bool saved = Store.D.Bookmarks.Any(b => b.Url == t.Url);
-            btnStar.SetIcon(saved ? "bookmark_fill" : "bookmark", 21, saved ? "LINK" : "INK");
+            btnStar.SetIcon(saved ? "bookmark_fill" : "bookmark", 20, saved ? "LINK" : "INK");
             btnStar.Opacity = t.Priv || t.Home || !Ui.IsWeb(t.Url) ? 0.35 : 1;
             btnZoom.Visibility = Math.Abs(t.Zoom - 1) > 0.001 ? Visibility.Visible : Visibility.Collapsed;
             btnZoom.ToolTip = "Zoom " + Math.Round(t.Zoom * 100) + "%";
@@ -564,7 +564,7 @@ namespace Air
             btnReload.SetIcon(t.Loading ? "stop" : "reload");
             btnReload.ToolTip = t.Loading ? "Stop" : "Reload (Ctrl+R)";
             Title = t.Home ? "Air" : t.Label + " - Air";
-            btnGear.SetIcon("gear", 21, !t.Home && Ui.IsWeb(t.Url) && !t.Url.StartsWith("https://") ? "DANGER" : "INK");
+            btnGear.SetIcon("gear", 22, !t.Home && Ui.IsWeb(t.Url) && !t.Url.StartsWith("https://") ? "DANGER" : "INK");
         }
 
         void ToggleBookmark()
@@ -655,10 +655,10 @@ namespace Air
         {
             if (Environment.GetEnvironmentVariable("AIR_DEMO") != "1") return;
             int step = 0;
-            var tm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            var tm = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             tm.Tick += (s, e) =>
             {
-                step++;
+                step++; tm.Interval = TimeSpan.FromSeconds(6);
                 try
                 {
                     switch (step)
