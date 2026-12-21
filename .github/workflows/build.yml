@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "Air-apk-*.zip"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:
@@ -23,19 +26,35 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
 
-      - name: Unpack project.zip
+      - name: Unpack Android project archive
         run: |
           rm -rf extracted
-          unzip -q project.zip -d extracted
+          SOURCE_ARCHIVE="$(find . -maxdepth 1 -type f -name 'Air-apk-*.zip' -print -quit)"
+          if [ -z "$SOURCE_ARCHIVE" ]; then
+            echo "Could not find an Air-apk-*.zip archive"
+            exit 1
+          fi
+          unzip -q "$SOURCE_ARCHIVE" -d extracted
 
-          SETTINGS_FILE="$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+          PROJECT_ARCHIVE="$(find extracted -type f -name project.zip -print -quit)"
+          if [ -z "$PROJECT_ARCHIVE" ]; then
+            echo "Could not find project.zip inside $SOURCE_ARCHIVE"
+            exit 1
+          fi
+          mkdir -p extracted/project
+          unzip -q "$PROJECT_ARCHIVE" -d extracted/project
+
+          SETTINGS_FILE="$(find extracted/project -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "Could not find settings.gradle or settings.gradle.kts inside project.zip"
+            echo "Could not find settings.gradle or settings.gradle.kts inside $PROJECT_ARCHIVE"
             exit 1
           fi
 
