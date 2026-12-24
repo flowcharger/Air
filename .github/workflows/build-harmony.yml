@@ -78,3 +78,35 @@ jobs:
         with:
           name: air-api${{ matrix.api }}-unsigned-hap
           path: air-harmony/.cli-build/api${{ matrix.api }}/dist/*.hap
+
+      - name: Sign the HAP (only when your signing files are saved as repository secrets)
+        env:
+          P12: ${{ secrets.HARMONY_KEYSTORE_B64 }}
+          CERT: ${{ secrets.HARMONY_CERT_B64 }}
+          PROFILE: ${{ secrets.HARMONY_PROFILE_B64 }}
+          STORE_PW: ${{ secrets.HARMONY_KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.HARMONY_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.HARMONY_KEY_ALIAS }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$CERT" ] || [ -z "$PROFILE" ]; then
+            echo "No signing secrets saved: the HAP stays unsigned."
+            exit 0
+          fi
+          cd air-harmony/.cli-build/api${{ matrix.api }}/dist
+          echo "$P12" | base64 -d > /tmp/key.p12
+          echo "$CERT" | base64 -d > /tmp/app.cer
+          echo "$PROFILE" | base64 -d > /tmp/profile.p7b
+          java -jar "$OHOS_SDK/toolchains/lib/hap-sign-tool.jar" sign-app -mode localSign -signAlg SHA256withECDSA \
+            -keyAlias "${ALIAS:-debugKey}" -keyPwd "$KEY_PW" -keystoreFile /tmp/key.p12 -keystorePwd "$STORE_PW" \
+            -appCertFile /tmp/app.cer -profileFile /tmp/profile.p7b \
+            -inFile air-api${{ matrix.api }}-unsigned.hap -outFile air-api${{ matrix.api }}-signed.hap -signCode 1
+          ls -la
+
+      - name: Publish the HAP as a release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="harmony-${GITHUB_SHA::7}"
+          gh release create "$TAG" --title "Air for HarmonyOS $TAG" --notes "HAP files built by GitHub. *-unsigned.hap files are not installable until they are signed with your own Huawei certificate; *-signed.hap exists only when signing secrets are saved." --prerelease || true
+          gh release upload "$TAG" air-harmony/.cli-build/api${{ matrix.api }}/dist/*.hap --clobber
