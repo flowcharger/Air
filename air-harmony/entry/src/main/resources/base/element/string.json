@@ -1,0 +1,40 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Air"
+    },
+    {
+      "name": "module_desc",
+      "value": "Air browser"
+    },
+    {
+      "name": "widget_desc",
+      "value": "Search, private tab and your first four bookmarks"
+    },
+    {
+      "name": "sc_new",
+      "value": "New tab"
+    },
+    {
+      "name": "sc_private",
+      "value": "Private tab"
+    },
+    {
+      "name": "sc_bookmarks",
+      "value": "Bookmarks"
+    },
+    {
+      "name": "why_camera",
+      "value": "For websites you allow to use the camera, such as video calls"
+    },
+    {
+      "name": "why_mic",
+      "value": "For websites you allow to use the microphone, such as voice calls"
+    },
+    {
+      "name": "why_location",
+      "value": "For websites you allow to know where you are, such as maps"
+    }
+  ]
+}

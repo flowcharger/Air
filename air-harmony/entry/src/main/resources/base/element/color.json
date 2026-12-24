@@ -1,0 +1,24 @@
+{
+  "color": [
+    {
+      "name": "start_window",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "card_back",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "card_field",
+      "value": "#F1F2F5"
+    },
+    {
+      "name": "card_text",
+      "value": "#1C1D21"
+    },
+    {
+      "name": "card_hint",
+      "value": "#5E606B"
+    }
+  ]
+}

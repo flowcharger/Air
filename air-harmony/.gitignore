@@ -1,0 +1,10 @@
+/node_modules
+/oh_modules
+/entry/oh_modules
+/entry/build
+/build
+/.hvigor
+/.idea
+/.cli-build
+local.properties
+/dist

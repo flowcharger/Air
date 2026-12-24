@@ -1,0 +1,49 @@
+{
+  "shortcuts": [
+    {
+      "shortcutId": "new",
+      "label": "$string:sc_new",
+      "icon": "$media:ic_newtab",
+      "wants": [
+        {
+          "bundleName": "com.liquidair.browser",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "airOpen": "air://new"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "private",
+      "label": "$string:sc_private",
+      "icon": "$media:ic_eye_off",
+      "wants": [
+        {
+          "bundleName": "com.liquidair.browser",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "airOpen": "air://private"
+          }
+        }
+      ]
+    },
+    {
+      "shortcutId": "bookmarks",
+      "label": "$string:sc_bookmarks",
+      "icon": "$media:ic_bookmark",
+      "wants": [
+        {
+          "bundleName": "com.liquidair.browser",
+          "moduleName": "entry",
+          "abilityName": "EntryAbility",
+          "parameters": {
+            "airOpen": "air://bookmarks"
+          }
+        }
+      ]
+    }
+  ]
+}

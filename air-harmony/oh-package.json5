@@ -1,0 +1,8 @@
+{
+  "modelVersion": "5.0.0",
+  "name": "air",
+  "version": "2.0.0",
+  "description": "Air browser for HarmonyOS, on ArkWeb",
+  "dependencies": {},
+  "devDependencies": {}
+}

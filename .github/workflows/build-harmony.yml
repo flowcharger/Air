@@ -1,0 +1,80 @@
+name: Build Harmony HAP
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "air-harmony/**"
+      - ".github/workflows/build-harmony.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ["10", "12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Restore the OpenHarmony SDK
+        id: sdkcache
+        uses: actions/cache@v4
+        with:
+          path: ~/ohos-sdk
+          key: ohos-sdk-5.0.0-v1
+
+      - name: Download the OpenHarmony SDK (API 12)
+        if: steps.sdkcache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/ohos-dl ~/ohos-sdk
+          cd ~/ohos-dl
+          curl -fL --retry 4 --retry-delay 5 -o sdk.tar.gz \
+            https://repo.huaweicloud.com/openharmony/os/5.0.0-Release/ohos-sdk-windows_linux-public.tar.gz
+          tar -xzf sdk.tar.gz
+          rm sdk.tar.gz
+          find . -maxdepth 3 | head -40
+          cd "$(dirname "$(find . -name 'ets-linux-x64*.zip' | head -1)")"
+          pwd
+          for z in *.zip; do unzip -q -o "$z" -d ~/ohos-sdk; done
+          rm -rf ~/ohos-dl
+          ls ~/ohos-sdk
+          find ~/ohos-sdk -maxdepth 3 -name ets-loader
+
+      - name: Find the SDK folder and install the ArkTS compiler's packages
+        run: |
+          set -e
+          LOADER="$(find ~/ohos-sdk -maxdepth 4 -type d -name ets-loader | head -1)"
+          SDK="$(dirname "$(dirname "$(dirname "$LOADER")")")"
+          echo "OHOS_SDK=$SDK" >> "$GITHUB_ENV"
+          echo "SDK is $SDK"
+          ls "$SDK"
+          if [ ! -d "$LOADER/node_modules" ]; then (cd "$LOADER" && npm install --no-audit --no-fund --silent); fi
+          chmod +x "$SDK"/toolchains/restool 2>/dev/null || true
+
+      - name: Build the HAP (API ${{ matrix.api }})
+        run: |
+          cd air-harmony
+          ERR_LINES=400 bash scripts/build-cli.sh ${{ matrix.api }}
+
+      - name: Keep the HAP
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: air-api${{ matrix.api }}-unsigned-hap
+          path: air-harmony/.cli-build/api${{ matrix.api }}/dist/*.hap

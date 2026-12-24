@@ -1,0 +1,1 @@
+{"name":{"message":"Fixture"},"hi":{"message":"Hi $WHO$!","placeholders":{"who":{"content":"$1"}}}}

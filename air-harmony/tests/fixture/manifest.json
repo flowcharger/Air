@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3, "name": "__MSG_name__", "version": "1.2", "default_locale": "en",
+  "background": { "service_worker": "bg.js" },
+  "action": { "default_popup": "popup.html" },
+  "options_page": "options.html",
+  "permissions": ["storage", "tabs", "scripting", "contextMenus", "alarms", "declarativeNetRequest", "webRequest", "webRequestBlocking", "cookies", "bookmarks", "notifications"],
+  "optional_permissions": ["history"],
+  "host_permissions": ["https://site.test/*", "https://api.test/*"],
+  "content_scripts": [
+    { "matches": ["https://site.test/*"], "js": ["shared.js"], "css": ["c.css"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["https://site.test/*"], "js": ["content.js"], "run_at": "document_end", "all_frames": true },
+    { "matches": ["https://site.test/*"], "js": ["main.js"], "world": "MAIN", "run_at": "document_start" }
+  ],
+  "web_accessible_resources": [{ "resources": ["open.txt"], "matches": ["https://site.test/*"] }],
+  "declarative_net_request": { "rule_resources": [{ "id": "r", "enabled": true, "path": "rules.json" }] }
+}

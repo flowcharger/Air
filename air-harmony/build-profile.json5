@@ -1,0 +1,32 @@
+{
+  "app": {
+    // Sign in under File > Project Structure > Signing Configs; DevEco Studio fills this in.
+    "signingConfigs": [],
+    "products": [
+      {
+        // HarmonyOS 4.x phones and tablets (dual-framework, no NEXT needed).
+        "name": "default",
+        "signingConfig": "default",
+        "compileSdkVersion": "5.0.0(12)",
+        "compatibleSdkVersion": "4.0.0(10)",
+        "runtimeOS": "HarmonyOS"
+      },
+      {
+        // HarmonyOS NEXT 5.0 and newer.
+        "name": "next",
+        "signingConfig": "default",
+        "compileSdkVersion": "5.0.0(12)",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [ { "name": "debug" }, { "name": "release" } ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [ { "name": "default", "applyToProducts": [ "default", "next" ] } ]
+    }
+  ]
+}
