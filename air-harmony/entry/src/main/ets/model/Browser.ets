@@ -9,7 +9,7 @@ import { suspiciousAddress } from '../core/Antivirus';
 import { acceptLanguage, findLang } from '../core/Engines';
 import { Saved } from '../core/Library';
 import { escapeHtml } from '../core/Text';
-import { applySafeSearch, blockerOffFor, display, fragile, hostOf, isBareWord, isWeb, originOf, resolveInput, searchQuery, stripTracking,
+import { applyLanguage, applySafeSearch, blockerOffFor, display, fragile, hostOf, isBareWord, isWeb, originOf, resolveInput, searchQuery, stripTracking,
   trimWww } from '../core/Urls';
 import { Login } from '../core/Logins';
 import { errorPage, Failure } from '../web/Kind';
@@ -201,9 +201,15 @@ export class Browser {
     }
   }
 
-  /** The Chrome Web Store shows its extensions to computers only. */
+  /** The Chrome Web Store shows its extensions to computers only, and video-call sites (Meet, Zoom, Teams...) work in full only on the desktop version. */
   private wantsDesktop(url: string): boolean {
-    return hostOf(url) === 'chromewebstore.google.com';
+    const h = hostOf(url);
+    if (h === 'chromewebstore.google.com') {
+      return true;
+    }
+    const calls = ['meet.google.com', 'zoom.us', 'zoom.com', 'teams.microsoft.com', 'teams.live.com', 'whereby.com', 'webex.com', 'meet.jit.si',
+      'gotomeeting.com', 'bluejeans.com'];
+    return calls.some((c: string) => h === c || h.endsWith(`.${c}`));
   }
 
   // ---- tabs
@@ -547,7 +553,7 @@ export class Browser {
         return '';
       }
     }
-    let wanted = applySafeSearch(url, p.safeSearch);
+    let wanted = applyLanguage(applySafeSearch(url, p.safeSearch), p.language);
     if (p.stripTracking) {
       wanted = stripTracking(wanted);
     }

@@ -189,18 +189,64 @@ export function isDuckSearch(url: string): boolean {
   return !!a && a.host === 'duckduckgo.com' && /(^|&)q=/.test(a.query);
 }
 
-/** SafeSearch on: safe=active. Off: safe=off. Only on Google search pages. */
-export function applySafeSearch(url: string, on: boolean): string {
-  if (!isGoogleSearch(url)) {
-    return url;
-  }
+/** Sets name=value in the query without moving anything else. With force false, an existing value stays. */
+function setParam(url: string, name: string, value: string, force: boolean): string {
   const h = url.indexOf('#');
   const hash = h >= 0 ? url.substring(h) : '';
   const base = h >= 0 ? url.substring(0, h) : url;
   const q = base.indexOf('?');
-  const kept = q < 0 ? [] : base.substring(q + 1).split('&').filter(p => p && p !== 'safe' && !p.startsWith('safe='));
-  kept.push(on ? 'safe=active' : 'safe=off');
-  return (q < 0 ? base : base.substring(0, q)) + '?' + kept.join('&') + hash;
+  if (q < 0) {
+    return `${base}?${name}=${value}${hash}`;
+  }
+  const parts = base.substring(q + 1).split('&');
+  const i = parts.findIndex((p: string) => p === name || p.startsWith(`${name}=`));
+  if (i >= 0) {
+    if (parts[i] === `${name}=${value}` || !force) {
+      return url;
+    }
+    parts[i] = `${name}=${value}`;
+  } else {
+    parts.push(`${name}=${value}`);
+  }
+  return `${base.substring(0, q)}?${parts.filter((p: string) => p.length > 0).join('&')}${hash}`;
+}
+
+/** The strict setting each search engine reads: [parameter, value], or null when the address is not a search. */
+function strictParam(url: string): string[] | null {
+  const a = parse(url);
+  if (!a) {
+    return null;
+  }
+  if (GOOGLE_HOST.test(a.host) && a.path === '/search') {
+    return ['safe', 'active'];
+  }
+  if ((a.host === 'bing.com' || a.host.endsWith('.bing.com')) && a.path.endsWith('/search')) {
+    return ['adlt', 'strict'];
+  }
+  if ((a.host === 'duckduckgo.com' || a.host === 'html.duckduckgo.com' || a.host === 'www.duckduckgo.com') && /(^|&)q=/.test(a.query)) {
+    return ['kp', '1'];
+  }
+  if (a.host === 'search.brave.com' && a.path === '/search') {
+    return ['safesearch', 'strict'];
+  }
+  if (a.host === 'search.yahoo.com' && a.path.endsWith('/search')) {
+    return ['vm', 'r'];
+  }
+  return null;
+}
+
+/** SafeSearch on: the engine's strict setting goes into the address, changed in place so nothing is reordered. Off: untouched. */
+export function applySafeSearch(url: string, on: boolean): string {
+  if (!on) {
+    return url;
+  }
+  const p = strictParam(url);
+  return p ? setParam(url, p[0], p[1], true) : url;
+}
+
+/** Google results in the chosen language, unless the address already names one. */
+export function applyLanguage(url: string, code: string): string {
+  return code && isGoogleSearch(url) ? setParam(url, 'hl', code, false) : url;
 }
 
 /** The words searched for, when this is a results page Air knows. */
